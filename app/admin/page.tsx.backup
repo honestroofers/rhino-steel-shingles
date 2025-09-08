@@ -1,0 +1,2872 @@
+'use client'
+import React, { useState, useEffect } from 'react'
+import { CheckCircle, Clock, Phone, Mail, MapPin, Calendar, AlertCircle, Search, Filter, AlertTriangle, X, Plus, Edit, Trash2, Package, Settings, Box, Minus, Wrench } from 'lucide-react'
+
+// Move this component outside to prevent re-creation
+const ResolveModal = ({ 
+  isOpen, 
+  quote, 
+  onClose, 
+  resolveResponse, 
+  setResolveResponse, 
+  resolvingIssue, 
+  onResolve 
+}) => {
+  if (!isOpen || !quote) return null
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-900">Resolve Measurement Issue</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <div className="mb-4">
+          <div className="text-sm text-gray-600 mb-2">
+            <strong>Customer:</strong> {quote.first_name} {quote.last_name}
+          </div>
+          <div className="text-sm text-gray-600 mb-3">
+            <strong>Customer reported:</strong> "{quote.measurement_issue_description}"
+          </div>
+        </div>
+        
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Your response to the customer:
+          </label>
+          <textarea
+            value={resolveResponse}
+            onChange={(e) => setResolveResponse(e.target.value)}
+            placeholder="Explain what was corrected or clarified about the measurements..."
+            className="w-full h-32 p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            required
+            autoFocus
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            This response will be visible to the customer in their quote builder.
+          </p>
+        </div>
+        
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => onResolve(quote.token)}
+            disabled={resolvingIssue || !resolveResponse.trim()}
+            className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+          >
+            {resolvingIssue ? 'Resolving...' : 'Resolve Issue'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Add Product to Package Modal
+const AddProductModal = ({ 
+  isOpen, 
+  onClose, 
+  availableProducts, 
+  onAddProduct,
+  adding 
+}) => {
+  const [selectedCategory, setSelectedCategory] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState('')
+
+  // Get unique categories from available products
+  const getAvailableCategories = () => {
+    const categories = [...new Set(availableProducts.map(p => p.category))].filter(Boolean)
+    return categories.sort()
+  }
+
+  // Filter products by selected category
+  const getProductsByCategory = () => {
+    if (!selectedCategory) return []
+    return availableProducts.filter(p => p.category === selectedCategory).sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedCategory('')
+      setSelectedProduct('')
+    }
+  }, [isOpen])
+
+  // Reset product selection when category changes
+  const handleCategoryChange = (category) => {
+    setSelectedCategory(category)
+    setSelectedProduct('') // Reset product when category changes
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (selectedProduct) {
+      onAddProduct(selectedProduct)
+    }
+  }
+
+  if (!isOpen) return null
+
+  const availableCategories = getAvailableCategories()
+  const filteredProducts = getProductsByCategory()
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-900">Add Product to Package</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Product Category *</label>
+            <select
+              value={selectedCategory}
+              onChange={(e) => handleCategoryChange(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+            >
+              <option value="">Select a category first</option>
+              {availableCategories.map(category => (
+                <option key={category} value={category}>{category}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Product *</label>
+            <select
+              value={selectedProduct}
+              onChange={(e) => setSelectedProduct(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+              disabled={!selectedCategory}
+            >
+              <option value="">
+                {selectedCategory ? 'Select a product' : 'Choose a category first'}
+              </option>
+              {filteredProducts.map(product => (
+                <option key={product.id} value={product.id}>
+                  {product.name} - ${product.price_per_unit}/{product.unit_of_measure}
+                  {product.brand && ` (${product.brand})`}
+                </option>
+              ))}
+            </select>
+            {selectedCategory && filteredProducts.length === 0 && (
+              <p className="text-sm text-gray-500 mt-1">No products available in this category</p>
+            )}
+          </div>
+
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+            <p className="text-sm text-blue-800">
+              <strong>Note:</strong> Product quantities will be automatically calculated based on individual roof measurements when customers build their quotes.
+            </p>
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={adding || !selectedProduct}
+              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+            >
+              {adding ? 'Adding...' : 'Add Product'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Add Service to Package Modal
+const AddServiceModal = ({ 
+  isOpen, 
+  onClose, 
+  availableServices, 
+  onAddService,
+  adding 
+}) => {
+  const [selectedCategory, setSelectedCategory] = useState('')
+  const [selectedService, setSelectedService] = useState('')
+
+  // Get unique categories from available services
+  const getAvailableCategories = () => {
+    const categories = [...new Set(availableServices.map(s => s.category))].filter(Boolean)
+    return categories.sort()
+  }
+
+  // Filter services by selected category
+  const getServicesByCategory = () => {
+    if (!selectedCategory) return []
+    return availableServices.filter(s => s.category === selectedCategory).sort((a, b) => a.service_name.localeCompare(b.service_name))
+  }
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedCategory('')
+      setSelectedService('')
+    }
+  }, [isOpen])
+
+  const handleCategoryChange = (category) => {
+    setSelectedCategory(category)
+    setSelectedService('')
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (selectedService) {
+      onAddService(selectedService)
+    }
+  }
+
+  if (!isOpen) return null
+
+  const availableCategories = getAvailableCategories()
+  const filteredServices = getServicesByCategory()
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-900">Add Service to Package</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Service Category *</label>
+            <select
+              value={selectedCategory}
+              onChange={(e) => handleCategoryChange(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+            >
+              <option value="">Select a category first</option>
+              {availableCategories.map(category => (
+                <option key={category} value={category}>{category}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Service *</label>
+            <select
+              value={selectedService}
+              onChange={(e) => setSelectedService(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+              disabled={!selectedCategory}
+            >
+              <option value="">
+                {selectedCategory ? 'Select a service' : 'Choose a category first'}
+              </option>
+              {filteredServices.map(service => (
+                <option key={service.id} value={service.id}>
+                  {service.service_name} - ${service.price_per_unit}/{service.unit_of_measure}
+                </option>
+              ))}
+            </select>
+            {selectedCategory && filteredServices.length === 0 && (
+              <p className="text-sm text-gray-500 mt-1">No services available in this category</p>
+            )}
+          </div>
+
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+            <p className="text-sm text-blue-800">
+              <strong>Note:</strong> Service quantities will be calculated based on roof measurements and package requirements.
+            </p>
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={adding || !selectedService}
+              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+            >
+              {adding ? 'Adding...' : 'Add Service'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Service Form Modal
+const ServiceModal = ({ 
+  isOpen, 
+  onClose, 
+  service, 
+  onSave,
+  saving 
+}) => {
+  const [formData, setFormData] = useState({
+    serviceName: '',
+    category: '',
+    pricePerUnit: '',
+    unitOfMeasure: '',
+    description: '',
+    active: true
+  })
+
+  const serviceCategories = [
+    'Labor',
+    'Equipment',
+    'Misc'
+  ]
+
+  const unitsOfMeasure = [
+    'Hour',
+    'Day',
+    'Square',
+    'Linear Foot',
+    'Each',
+    'Project',
+    'Bundle',
+    'Load'
+  ]
+
+  useEffect(() => {
+    if (service) {
+      setFormData({
+        serviceName: service.service_name || '',
+        category: service.category || '',
+        pricePerUnit: service.price_per_unit || '',
+        unitOfMeasure: service.unit_of_measure || '',
+        description: service.description || '',
+        active: service.active !== false
+      })
+    } else {
+      setFormData({
+        serviceName: '',
+        category: '',
+        pricePerUnit: '',
+        unitOfMeasure: '',
+        description: '',
+        active: true
+      })
+    }
+  }, [service, isOpen])
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    onSave(formData)
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-bold text-gray-900">
+              {service ? 'Edit Service' : 'Add New Service'}
+            </h3>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Service Name *</label>
+                <input
+                  type="text"
+                  value={formData.serviceName}
+                  onChange={(e) => setFormData(prev => ({ ...prev, serviceName: e.target.value }))}
+                  placeholder="e.g., Roof Installation Labor, Crane Rental"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                <select
+                  value={formData.category}
+                  onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                >
+                  <option value="">Select Category</option>
+                  {serviceCategories.map(category => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Unit of Measure *</label>
+                <select
+                  value={formData.unitOfMeasure}
+                  onChange={(e) => setFormData(prev => ({ ...prev, unitOfMeasure: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                >
+                  <option value="">Select Unit</option>
+                  {unitsOfMeasure.map(unit => (
+                    <option key={unit} value={unit}>{unit}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Price Per Unit *</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-gray-500">$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.pricePerUnit}
+                    onChange={(e) => setFormData(prev => ({ ...prev, pricePerUnit: parseFloat(e.target.value) }))}
+                    className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Brief description of the service..."
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={formData.active}
+                  onChange={(e) => setFormData(prev => ({ ...prev, active: e.target.checked }))}
+                  className="mr-2"
+                />
+                <span className="text-sm font-medium text-gray-700">Active Service</span>
+              </label>
+            </div>
+
+            {/* Submit Buttons */}
+            <div className="flex gap-3 pt-6 border-t">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+              >
+                {saving ? 'Saving...' : (service ? 'Update Service' : 'Create Service')}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Product Form Modal
+const ProductModal = ({ 
+  isOpen, 
+  onClose, 
+  product, 
+  onSave,
+  saving 
+}) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    category: '',
+    sku: '',
+    unitOfMeasure: '',
+    pricePerUnit: '',
+    brand: '',
+    description: '',
+    active: true
+  })
+
+  const productCategories = [
+    'Fastener',
+    'Underlayment', 
+    'Ice & Water Shield',
+    'Sealant',
+    'Shingle',
+    'Hip/Ridge Shingle',
+    'Starter Shingle',
+    'Exhaust Ventilation',
+    'Intake Ventilation',
+    'Skylight',
+    'Flashing',
+    'Accessory'
+  ]
+
+  const unitsOfMeasure = [
+    'Square',
+    'Linear Foot',
+    'Each',
+    'Bundle',
+    'Roll',
+    'Gallon',
+    'Pound',
+    'Box'
+  ]
+
+  useEffect(() => {
+    if (product) {
+      setFormData({
+        name: product.name || '',
+        category: product.category || '',
+        sku: product.sku || '',
+        unitOfMeasure: product.unit_of_measure || '',
+        pricePerUnit: product.price_per_unit || '',
+        brand: product.brand || '',
+        description: product.description || '',
+        active: product.active !== false
+      })
+    } else {
+      setFormData({
+        name: '',
+        category: '',
+        sku: '',
+        unitOfMeasure: '',
+        pricePerUnit: '',
+        brand: '',
+        description: '',
+        active: true
+      })
+    }
+  }, [product, isOpen])
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    onSave(formData)
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-bold text-gray-900">
+              {product ? 'Edit Product' : 'Add New Product'}
+            </h3>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Product Name *</label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                <select
+                  value={formData.category}
+                  onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                >
+                  <option value="">Select Category</option>
+                  {productCategories.map(category => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">SKU</label>
+                <input
+                  type="text"
+                  value={formData.sku}
+                  onChange={(e) => setFormData(prev => ({ ...prev, sku: e.target.value }))}
+                  placeholder="e.g., GAF-TLHDZ-001"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Unit of Measure *</label>
+                <select
+                  value={formData.unitOfMeasure}
+                  onChange={(e) => setFormData(prev => ({ ...prev, unitOfMeasure: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                >
+                  <option value="">Select Unit</option>
+                  {unitsOfMeasure.map(unit => (
+                    <option key={unit} value={unit}>{unit}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Price Per Unit *</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-gray-500">$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.pricePerUnit}
+                    onChange={(e) => setFormData(prev => ({ ...prev, pricePerUnit: parseFloat(e.target.value) }))}
+                    className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Brand</label>
+                <input
+                  type="text"
+                  value={formData.brand}
+                  onChange={(e) => setFormData(prev => ({ ...prev, brand: e.target.value }))}
+                  placeholder="e.g., GAF, Owens Corning"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Brief description of the product..."
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={formData.active}
+                  onChange={(e) => setFormData(prev => ({ ...prev, active: e.target.checked }))}
+                  className="mr-2"
+                />
+                <span className="text-sm font-medium text-gray-700">Active Product</span>
+              </label>
+            </div>
+
+            {/* Submit Buttons */}
+            <div className="flex gap-3 pt-6 border-t">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+              >
+                {saving ? 'Saving...' : (product ? 'Update Product' : 'Create Product')}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Enhanced Package Form Modal with Product and Service Management
+const PackageModal = ({ 
+  isOpen, 
+  onClose, 
+  package: pkg, 
+  onSave,
+  saving,
+  packageProducts,
+  packageServices,
+  availableProducts,
+  availableServices,
+  loadingPackageProducts,
+  loadingPackageServices,
+  onFetchPackageProducts,
+  onFetchPackageServices,
+  onFetchAvailableProducts,
+  onFetchAvailableServices,
+  onAddProductToPackage,
+  onAddServiceToPackage,
+  onRemoveProductFromPackage,
+  onRemoveServiceFromPackage,
+  showAddProductModal,
+  setShowAddProductModal,
+  showAddServiceModal,
+  setShowAddServiceModal,
+  addingProduct,
+  addingService
+}) => {
+  const [formData, setFormData] = useState({
+    brand: '',
+    line: '',
+    price: '',
+    warranty: '',
+    description: '',
+    features: [''],
+    categories: [],
+    active: true,
+    windRating: '',
+    hailRating: 'Class 2',
+    algaeProtection: '',
+    estLifespan: ''
+  })
+  const [activeTab, setActiveTab] = useState('basic')
+
+  const priorityCategories = [
+    'lowest-price',
+    'best-warranty', 
+    'longest-lifespan',
+    'wind-resistance',
+    'hail-resistance',
+    'algae-protection'
+  ]
+
+  useEffect(() => {
+    if (pkg) {
+      setFormData({
+        brand: pkg.brand || '',
+        line: pkg.line || '',
+        price: pkg.price || '',
+        warranty: pkg.warranty || '',
+        description: pkg.description || '',
+        features: pkg.features || [''],
+        categories: pkg.categories || [],
+        active: pkg.active !== false,
+        windRating: pkg.wind_rating || '',
+        hailRating: pkg.hail_rating || 'Class 2',
+        algaeProtection: pkg.algae_protection || '',
+        estLifespan: pkg.est_lifespan || ''
+      })
+      
+      // Fetch package products and services when editing existing package
+      if (pkg.id) {
+        onFetchPackageProducts(pkg.id)
+        onFetchPackageServices(pkg.id)
+        onFetchAvailableProducts(pkg.id)
+        onFetchAvailableServices(pkg.id)
+      }
+    } else {
+      setFormData({
+        brand: '',
+        line: '',
+        price: '',
+        warranty: '',
+        description: '',
+        features: [''],
+        categories: [],
+        active: true,
+        windRating: '',
+        hailRating: 'Class 2',
+        algaeProtection: '',
+        estLifespan: ''
+      })
+    }
+  }, [pkg, isOpen])
+
+  const handleFeatureChange = (index, value) => {
+    const newFeatures = [...formData.features]
+    newFeatures[index] = value
+    setFormData(prev => ({ ...prev, features: newFeatures }))
+  }
+
+  const addFeature = () => {
+    setFormData(prev => ({ ...prev, features: [...prev.features, ''] }))
+  }
+
+  const removeFeature = (index) => {
+    const newFeatures = formData.features.filter((_, i) => i !== index)
+    setFormData(prev => ({ ...prev, features: newFeatures }))
+  }
+
+  const handleCategoryToggle = (category) => {
+    const newCategories = formData.categories.includes(category)
+      ? formData.categories.filter(c => c !== category)
+      : [...formData.categories, category]
+    setFormData(prev => ({ ...prev, categories: newCategories }))
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    const filteredFeatures = formData.features.filter(f => f.trim() !== '')
+    onSave({ ...formData, features: filteredFeatures })
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-bold text-gray-900">
+              {pkg ? 'Edit Package' : 'Add New Package'}
+            </h3>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          {/* Tab Navigation */}
+          <div className="flex space-x-1 bg-gray-100 rounded-lg p-1 mb-6">
+            <button
+              onClick={() => setActiveTab('basic')}
+              className={`flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === 'basic'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Basic Info
+            </button>
+            {pkg && (
+              <>
+                <button
+                  onClick={() => setActiveTab('products')}
+                  className={`flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                    activeTab === 'products'
+                      ? 'bg-white text-blue-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Products ({packageProducts.length})
+                </button>
+                <button
+                  onClick={() => setActiveTab('services')}
+                  className={`flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                    activeTab === 'services'
+                      ? 'bg-white text-blue-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Services ({packageServices.length})
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Basic Information Tab */}
+          {activeTab === 'basic' && (
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Basic Information */}
+                <div className="space-y-4">
+                  <h4 className="text-lg font-semibold text-gray-900">Basic Information</h4>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Brand *</label>
+                    <input
+                      type="text"
+                      value={formData.brand}
+                      onChange={(e) => setFormData(prev => ({ ...prev, brand: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Product Line *</label>
+                    <input
+                      type="text"
+                      value={formData.line}
+                      onChange={(e) => setFormData(prev => ({ ...prev, line: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Price *</label>
+                    <input
+                      type="number"
+                      value={formData.price}
+                      onChange={(e) => setFormData(prev => ({ ...prev, price: parseInt(e.target.value) }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Warranty *</label>
+                    <input
+                      type="text"
+                      value={formData.warranty}
+                      onChange={(e) => setFormData(prev => ({ ...prev, warranty: e.target.value }))}
+                      placeholder="e.g., Lifetime Limited, 30 Year Limited"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <textarea
+                      value={formData.description}
+                      onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                      rows={3}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+
+                {/* Specifications */}
+                <div className="space-y-4">
+                  <h4 className="text-lg font-semibold text-gray-900">Specifications</h4>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Wind Rating</label>
+                    <input
+                      type="text"
+                      value={formData.windRating}
+                      onChange={(e) => setFormData(prev => ({ ...prev, windRating: e.target.value }))}
+                      placeholder="e.g., 130 mph, 150 mph"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Hail Rating</label>
+                    <select
+                      value={formData.hailRating}
+                      onChange={(e) => setFormData(prev => ({ ...prev, hailRating: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                      <option value="Class 2">Class 2</option>
+                      <option value="Class 3">Class 3</option>
+                      <option value="Class 4">Class 4</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Algae Protection</label>
+                    <input
+                      type="text"
+                      value={formData.algaeProtection}
+                      onChange={(e) => setFormData(prev => ({ ...prev, algaeProtection: e.target.value }))}
+                      placeholder="e.g., 25 Years, 20 Years"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Est. Life Span</label>
+                    <input
+                      type="text"
+                      value={formData.estLifespan}
+                      onChange={(e) => setFormData(prev => ({ ...prev, estLifespan: e.target.value }))}
+                      placeholder="e.g., 50+ Years, 30-40 Years"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={formData.active}
+                        onChange={(e) => setFormData(prev => ({ ...prev, active: e.target.checked }))}
+                        className="mr-2"
+                      />
+                      <span className="text-sm font-medium text-gray-700">Active Package</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Features */}
+              <div>
+                <h4 className="text-lg font-semibold text-gray-900 mb-4">Features</h4>
+                <div className="space-y-2">
+                  {formData.features.map((feature, index) => (
+                    <div key={index} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={feature}
+                        onChange={(e) => handleFeatureChange(index, e.target.value)}
+                        placeholder="Enter a feature"
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                      {formData.features.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeFeature(index)}
+                          className="px-3 py-2 text-red-600 border border-red-300 rounded-lg hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addFeature}
+                    className="flex items-center px-4 py-2 text-blue-600 border border-blue-300 rounded-lg hover:bg-blue-50 transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Feature
+                  </button>
+                </div>
+              </div>
+
+              {/* Priority Categories */}
+              <div>
+                <h4 className="text-lg font-semibold text-gray-900 mb-4">Priority Categories</h4>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {priorityCategories.map(category => (
+                    <label key={category} className="flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={formData.categories.includes(category)}
+                        onChange={() => handleCategoryToggle(category)}
+                        className="mr-2"
+                      />
+                      <span className="text-sm text-gray-700 capitalize">
+                        {category.replace('-', ' ')}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex gap-3 pt-6 border-t">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+                >
+                  {saving ? 'Saving...' : (pkg ? 'Update Package' : 'Create Package')}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Products Tab */}
+          {activeTab === 'products' && pkg && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h4 className="text-lg font-semibold text-gray-900">Package Products</h4>
+                <button
+                  onClick={() => setShowAddProductModal(true)}
+                  className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Product
+                </button>
+              </div>
+
+              {loadingPackageProducts ? (
+                <div className="text-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                  <p className="text-gray-600">Loading products...</p>
+                </div>
+              ) : packageProducts.length > 0 ? (
+                <div className="space-y-3">
+                  {packageProducts.map((item) => (
+                    <div key={item.id} className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
+                      <div className="flex-1">
+                        <h5 className="font-medium text-gray-900">{item.products.name}</h5>
+                        <p className="text-sm text-gray-600">
+                          {item.products.brand} • {item.products.category} • ${item.products.price_per_unit}/{item.products.unit_of_measure}
+                        </p>
+                        <p className="text-xs text-blue-600 mt-1">
+                          Quantity calculated based on roof measurements
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => onRemoveProductFromPackage(pkg.id, item.product_id)}
+                          className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
+                          title="Remove product"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <Box className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No products assigned</h3>
+                  <p className="text-gray-500 mb-4">
+                    Add products to this package to create a complete roofing system.
+                  </p>
+                  <button
+                    onClick={() => setShowAddProductModal(true)}
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add First Product
+                  </button>
+                </div>
+              )}
+
+              <div className="flex gap-3 pt-6 border-t">
+                <button
+                  onClick={onClose}
+                  className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Services Tab */}
+          {activeTab === 'services' && pkg && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h4 className="text-lg font-semibold text-gray-900">Package Services</h4>
+                <button
+                  onClick={() => setShowAddServiceModal(true)}
+                  className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Service
+                </button>
+              </div>
+
+              {loadingPackageServices ? (
+                <div className="text-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                  <p className="text-gray-600">Loading services...</p>
+                </div>
+              ) : packageServices.length > 0 ? (
+                <div className="space-y-3">
+                  {packageServices.map((item) => (
+                    <div key={item.id} className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
+                      <div className="flex-1">
+                        <h5 className="font-medium text-gray-900">{item.services.service_name}</h5>
+                        <p className="text-sm text-gray-600">
+                          {item.services.category} • ${item.services.price_per_unit}/{item.services.unit_of_measure}
+                        </p>
+                        {item.services.description && (
+                          <p className="text-xs text-gray-500 mt-1">{item.services.description}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => onRemoveServiceFromPackage(pkg.id, item.service_id)}
+                          className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
+                          title="Remove service"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <Wrench className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No services assigned</h3>
+                  <p className="text-gray-500 mb-4">
+                    Add services to this package for labor, equipment, and miscellaneous costs.
+                  </p>
+                  <button
+                    onClick={() => setShowAddServiceModal(true)}
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add First Service
+                  </button>
+                </div>
+              )}
+
+              <div className="flex gap-3 pt-6 border-t">
+                <button
+                  onClick={onClose}
+                  className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Add Product Modal */}
+      <AddProductModal
+        isOpen={showAddProductModal}
+        onClose={() => setShowAddProductModal(false)}
+        availableProducts={availableProducts}
+        onAddProduct={onAddProductToPackage}
+        adding={addingProduct}
+      />
+
+      {/* Add Service Modal */}
+      <AddServiceModal
+        isOpen={showAddServiceModal}
+        onClose={() => setShowAddServiceModal(false)}
+        availableServices={availableServices}
+        onAddService={onAddServiceToPackage}
+        adding={addingService}
+      />
+    </div>
+  )
+}
+
+export default function AdminDashboard() {
+  const [activeTab, setActiveTab] = useState('quotes') // 'quotes', 'packages', 'products', or 'services'
+  const [quotes, setQuotes] = useState([])
+  const [packages, setPackages] = useState([])
+  const [products, setProducts] = useState([])
+  const [services, setServices] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState('all') // all, pending, ready, issues
+  const [searchTerm, setSearchTerm] = useState('')
+  const [processingToken, setProcessingToken] = useState(null)
+  const [showIssueModal, setShowIssueModal] = useState(null)
+  const [showResolveModal, setShowResolveModal] = useState(null)
+  const [resolveResponse, setResolveResponse] = useState('')
+  const [resolvingIssue, setResolvingIssue] = useState(false)
+  
+  // Package management states
+  const [packageSearchTerm, setPackageSearchTerm] = useState('')
+  const [showPackageModal, setShowPackageModal] = useState(false)
+  const [editingPackage, setEditingPackage] = useState(null)
+  const [savingPackage, setSavingPackage] = useState(false)
+  const [deletingPackage, setDeletingPackage] = useState(null)
+
+  // Product management states
+  const [productSearchTerm, setProductSearchTerm] = useState('')
+  const [productCategoryFilter, setProductCategoryFilter] = useState('all')
+  const [showProductModal, setShowProductModal] = useState(false)
+  const [editingProduct, setEditingProduct] = useState(null)
+  const [savingProduct, setSavingProduct] = useState(false)
+  const [deletingProduct, setDeletingProduct] = useState(null)
+
+  // Service management states
+  const [serviceSearchTerm, setServiceSearchTerm] = useState('')
+  const [serviceCategoryFilter, setServiceCategoryFilter] = useState('all')
+  const [showServiceModal, setShowServiceModal] = useState(false)
+  const [editingService, setEditingService] = useState(null)
+  const [savingService, setSavingService] = useState(false)
+  const [deletingService, setDeletingService] = useState(null)
+
+  // Package-Product relationship states
+  const [packageProducts, setPackageProducts] = useState([])
+  const [availableProducts, setAvailableProducts] = useState([])
+  const [loadingPackageProducts, setLoadingPackageProducts] = useState(false)
+  const [showAddProductModal, setShowAddProductModal] = useState(false)
+  const [addingProduct, setAddingProduct] = useState(false)
+
+  // Package-Service relationship states
+  const [packageServices, setPackageServices] = useState([])
+  const [availableServices, setAvailableServices] = useState([])
+  const [loadingPackageServices, setLoadingPackageServices] = useState(false)
+  const [showAddServiceModal, setShowAddServiceModal] = useState(false)
+  const [addingService, setAddingService] = useState(false)
+
+  // Fetch all data
+  useEffect(() => {
+    fetchQuotes()
+    fetchPackages()
+    fetchProducts()
+    fetchServices()
+  }, [])
+
+  const fetchQuotes = async () => {
+    try {
+      const response = await fetch('/api/admin/quotes')
+      if (response.ok) {
+        const data = await response.json()
+        setQuotes(data)
+      }
+    } catch (error) {
+      console.error('Error fetching quotes:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchPackages = async () => {
+    try {
+      const response = await fetch('/api/admin/packages')
+      if (response.ok) {
+        const data = await response.json()
+        setPackages(data)
+      }
+    } catch (error) {
+      console.error('Error fetching packages:', error)
+    }
+  }
+
+  const fetchProducts = async () => {
+    try {
+      const response = await fetch('/api/admin/products')
+      if (response.ok) {
+        const data = await response.json()
+        setProducts(data)
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error)
+    }
+  }
+
+  const fetchServices = async () => {
+    try {
+      const response = await fetch('/api/admin/services')
+      if (response.ok) {
+        const data = await response.json()
+        setServices(data)
+      }
+    } catch (error) {
+      console.error('Error fetching services:', error)
+    }
+  }
+
+  // Fetch products for a specific package
+  const fetchPackageProducts = async (packageId) => {
+    if (!packageId) return
+    
+    setLoadingPackageProducts(true)
+    try {
+      const response = await fetch(`/api/admin/packages/${packageId}/products`)
+      if (response.ok) {
+        const data = await response.json()
+        setPackageProducts(data)
+      }
+    } catch (error) {
+      console.error('Error fetching package products:', error)
+    } finally {
+      setLoadingPackageProducts(false)
+    }
+  }
+
+  // Fetch services for a specific package
+  const fetchPackageServices = async (packageId) => {
+    if (!packageId) return
+    
+    setLoadingPackageServices(true)
+    try {
+      const response = await fetch(`/api/admin/packages/${packageId}/services`)
+      if (response.ok) {
+        const data = await response.json()
+        setPackageServices(data)
+      }
+    } catch (error) {
+      console.error('Error fetching package services:', error)
+    } finally {
+      setLoadingPackageServices(false)
+    }
+  }
+
+  // Fetch available products for a package
+  const fetchAvailableProducts = async (packageId) => {
+    if (!packageId) return
+    
+    try {
+      const response = await fetch(`/api/admin/packages/${packageId}/available-products`)
+      if (response.ok) {
+        const data = await response.json()
+        setAvailableProducts(data)
+      }
+    } catch (error) {
+      console.error('Error fetching available products:', error)
+    }
+  }
+
+  // Fetch available services for a package
+  const fetchAvailableServices = async (packageId) => {
+    if (!packageId) return
+    
+    try {
+      const response = await fetch(`/api/admin/packages/${packageId}/available-services`)
+      if (response.ok) {
+        const data = await response.json()
+        setAvailableServices(data)
+      }
+    } catch (error) {
+      console.error('Error fetching available services:', error)
+    }
+  }
+
+  // Add product to package
+  const addProductToPackage = async (productId) => {
+    if (!editingPackage) return
+    
+    setAddingProduct(true)
+    try {
+      const response = await fetch(`/api/admin/packages/${editingPackage.id}/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: productId })
+      })
+      
+      if (response.ok) {
+        await fetchPackageProducts(editingPackage.id)
+        await fetchAvailableProducts(editingPackage.id)
+        setShowAddProductModal(false)
+        alert('✅ Product added to package!')
+      } else {
+        alert('❌ Failed to add product to package')
+      }
+    } catch (error) {
+      console.error('Error adding product to package:', error)
+      alert('❌ Error occurred while adding product')
+    } finally {
+      setAddingProduct(false)
+    }
+  }
+
+  // Add service to package
+  const addServiceToPackage = async (serviceId) => {
+    if (!editingPackage) return
+    
+    setAddingService(true)
+    try {
+      const response = await fetch(`/api/admin/packages/${editingPackage.id}/services`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_id: serviceId })
+      })
+      
+      if (response.ok) {
+        await fetchPackageServices(editingPackage.id)
+        await fetchAvailableServices(editingPackage.id)
+        setShowAddServiceModal(false)
+        alert('✅ Service added to package!')
+      } else {
+        alert('❌ Failed to add service to package')
+      }
+    } catch (error) {
+      console.error('Error adding service to package:', error)
+      alert('❌ Error occurred while adding service')
+    } finally {
+      setAddingService(false)
+    }
+  }
+
+  // Remove product from package
+  const removeProductFromPackage = async (packageId, productId) => {
+    if (!confirm('Remove this product from the package?')) return
+    
+    try {
+      const response = await fetch(`/api/admin/packages/${packageId}/products/${productId}`, {
+        method: 'DELETE'
+      })
+      
+      if (response.ok) {
+        await fetchPackageProducts(packageId)
+        await fetchAvailableProducts(packageId)
+        alert('✅ Product removed from package!')
+      } else {
+        alert('❌ Failed to remove product')
+      }
+    } catch (error) {
+      console.error('Error removing product:', error)
+      alert('❌ Error occurred')
+    }
+  }
+
+  // Remove service from package
+  const removeServiceFromPackage = async (packageId, serviceId) => {
+    if (!confirm('Remove this service from the package?')) return
+    
+    try {
+      const response = await fetch(`/api/admin/packages/${packageId}/services/${serviceId}`, {
+        method: 'DELETE'
+      })
+      
+      if (response.ok) {
+        await fetchPackageServices(packageId)
+        await fetchAvailableServices(packageId)
+        alert('✅ Service removed from package!')
+      } else {
+        alert('❌ Failed to remove service')
+      }
+    } catch (error) {
+      console.error('Error removing service:', error)
+      alert('❌ Error occurred')
+    }
+  }
+
+  const savePackage = async (packageData) => {
+    setSavingPackage(true)
+    try {
+      const url = editingPackage 
+        ? `/api/admin/packages/${editingPackage.id}`
+        : '/api/admin/packages'
+      
+      const response = await fetch(url, {
+        method: editingPackage ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(packageData)
+      })
+      
+      if (response.ok) {
+        await fetchPackages()
+        setShowPackageModal(false)
+        setEditingPackage(null)
+        alert(`✅ Package ${editingPackage ? 'updated' : 'created'} successfully!`)
+      } else {
+        alert(`❌ Failed to ${editingPackage ? 'update' : 'create'} package`)
+      }
+    } catch (error) {
+      console.error('Error saving package:', error)
+      alert('❌ Error occurred while saving')
+    } finally {
+      setSavingPackage(false)
+    }
+  }
+
+  const deletePackage = async (packageId) => {
+    if (!confirm('Are you sure you want to delete this package? This action cannot be undone.')) {
+      return
+    }
+
+    setDeletingPackage(packageId)
+    try {
+      const response = await fetch(`/api/admin/packages/${packageId}`, {
+        method: 'DELETE'
+      })
+      
+      if (response.ok) {
+        await fetchPackages()
+        alert('✅ Package deleted successfully!')
+      } else {
+        alert('❌ Failed to delete package')
+      }
+    } catch (error) {
+      console.error('Error deleting package:', error)
+      alert('❌ Error occurred while deleting')
+    } finally {
+      setDeletingPackage(null)
+    }
+  }
+
+  const saveProduct = async (productData) => {
+    setSavingProduct(true)
+    try {
+      const url = editingProduct 
+        ? `/api/admin/products/${editingProduct.id}`
+        : '/api/admin/products'
+      
+      const response = await fetch(url, {
+        method: editingProduct ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(productData)
+      })
+      
+      if (response.ok) {
+        await fetchProducts()
+        setShowProductModal(false)
+        setEditingProduct(null)
+        alert(`✅ Product ${editingProduct ? 'updated' : 'created'} successfully!`)
+      } else {
+        alert(`❌ Failed to ${editingProduct ? 'update' : 'create'} product`)
+      }
+    } catch (error) {
+      console.error('Error saving product:', error)
+      alert('❌ Error occurred while saving')
+    } finally {
+      setSavingProduct(false)
+    }
+  }
+
+  const deleteProduct = async (productId) => {
+    if (!confirm('Are you sure you want to delete this product? This action cannot be undone.')) {
+      return
+    }
+
+    setDeletingProduct(productId)
+    try {
+      const response = await fetch(`/api/admin/products/${productId}`, {
+        method: 'DELETE'
+      })
+      
+      if (response.ok) {
+        await fetchProducts()
+        alert('✅ Product deleted successfully!')
+      } else {
+        alert('❌ Failed to delete product')
+      }
+    } catch (error) {
+      console.error('Error deleting product:', error)
+      alert('❌ Error occurred while deleting')
+    } finally {
+      setDeletingProduct(null)
+    }
+  }
+
+  const saveService = async (serviceData) => {
+    setSavingService(true)
+    try {
+      const url = editingService 
+        ? `/api/admin/services/${editingService.id}`
+        : '/api/admin/services'
+      
+      const response = await fetch(url, {
+        method: editingService ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(serviceData)
+      })
+      
+      if (response.ok) {
+        await fetchServices()
+        setShowServiceModal(false)
+        setEditingService(null)
+        alert(`✅ Service ${editingService ? 'updated' : 'created'} successfully!`)
+      } else {
+        alert(`❌ Failed to ${editingService ? 'update' : 'create'} service`)
+      }
+    } catch (error) {
+      console.error('Error saving service:', error)
+      alert('❌ Error occurred while saving')
+    } finally {
+      setSavingService(false)
+    }
+  }
+
+  const deleteService = async (serviceId) => {
+    if (!confirm('Are you sure you want to delete this service? This action cannot be undone.')) {
+      return
+    }
+
+    setDeletingService(serviceId)
+    try {
+      const response = await fetch(`/api/admin/services/${serviceId}`, {
+        method: 'DELETE'
+      })
+      
+      if (response.ok) {
+        await fetchServices()
+        alert('✅ Service deleted successfully!')
+      } else {
+        alert('❌ Failed to delete service')
+      }
+    } catch (error) {
+      console.error('Error deleting service:', error)
+      alert('❌ Error occurred while deleting')
+    } finally {
+      setDeletingService(null)
+    }
+  }
+
+  const markAsReady = async (token, customerName) => {
+    setProcessingToken(token)
+    
+    try {
+      const response = await fetch('/api/mark-ready', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      })
+      
+      if (response.ok) {
+        await fetchQuotes()
+        alert(`✅ ${customerName}'s quote marked as ready and SMS sent!`)
+      } else {
+        alert('❌ Failed to mark quote as ready')
+      }
+    } catch (error) {
+      console.error('Error marking quote as ready:', error)
+      alert('❌ Error occurred')
+    } finally {
+      setProcessingToken(null)
+    }
+  }
+
+  const resolveIssue = async (token) => {
+    setResolvingIssue(true)
+    
+    try {
+      const response = await fetch('/api/resolve-measurement-issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          token,
+          admin_response: resolveResponse
+        })
+      })
+      
+      if (response.ok) {
+        await fetchQuotes()
+        setShowResolveModal(null)
+        setResolveResponse('')
+        alert('✅ Issue resolved with response!')
+      } else {
+        alert('❌ Failed to resolve issue')
+      }
+    } catch (error) {
+      console.error('Error resolving issue:', error)
+      alert('❌ Error occurred')
+    } finally {
+      setResolvingIssue(false)
+    }
+  }
+
+  const formatTime = (dateString) => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffMs = now - date
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
+    const diffMins = Math.floor(diffMs / (1000 * 60))
+    
+    if (diffHours >= 24) {
+      return `${Math.floor(diffHours / 24)} days ago`
+    } else if (diffHours >= 1) {
+      return `${diffHours} hours ago`
+    } else {
+      return `${diffMins} minutes ago`
+    }
+  }
+
+  const filteredQuotes = quotes.filter(quote => {
+    const matchesFilter = filter === 'all' || 
+                         (filter === 'pending' && !quote.measurements_ready) ||
+                         (filter === 'ready' && quote.measurements_ready) ||
+                         (filter === 'issues' && quote.has_measurement_issue)
+    
+    const matchesSearch = searchTerm === '' ||
+                         quote.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         quote.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         quote.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         quote.street.toLowerCase().includes(searchTerm.toLowerCase())
+    
+    return matchesFilter && matchesSearch
+  })
+
+  const filteredPackages = packages.filter(pkg => {
+    return packageSearchTerm === '' ||
+           pkg.brand.toLowerCase().includes(packageSearchTerm.toLowerCase()) ||
+           pkg.line.toLowerCase().includes(packageSearchTerm.toLowerCase()) ||
+           pkg.features.some(f => f.toLowerCase().includes(packageSearchTerm.toLowerCase()))
+  })
+
+  const filteredProducts = products.filter(product => {
+    const matchesSearch = productSearchTerm === '' ||
+                         product.name.toLowerCase().includes(productSearchTerm.toLowerCase()) ||
+                         product.brand?.toLowerCase().includes(productSearchTerm.toLowerCase()) ||
+                         product.sku?.toLowerCase().includes(productSearchTerm.toLowerCase())
+    
+    const matchesCategory = productCategoryFilter === 'all' || 
+                           product.category === productCategoryFilter
+    
+    return matchesSearch && matchesCategory
+  })
+
+  const filteredServices = services.filter(service => {
+    const matchesSearch = serviceSearchTerm === '' ||
+                         service.service_name.toLowerCase().includes(serviceSearchTerm.toLowerCase()) ||
+                         service.description?.toLowerCase().includes(serviceSearchTerm.toLowerCase())
+    
+    const matchesCategory = serviceCategoryFilter === 'all' || 
+                           service.category === serviceCategoryFilter
+    
+    return matchesSearch && matchesCategory
+  })
+
+  // Get unique product categories for filter
+  const getProductCategories = () => {
+    const categories = [...new Set(products.map(p => p.category))].filter(Boolean)
+    return categories.sort()
+  }
+
+  // Get unique service categories for filter
+  const getServiceCategories = () => {
+    const categories = [...new Set(services.map(s => s.category))].filter(Boolean)
+    return categories.sort()
+  }
+
+  // Group products by category
+  const groupedProducts = filteredProducts.reduce((groups, product) => {
+    const category = product.category || 'Uncategorized'
+    if (!groups[category]) {
+      groups[category] = []
+    }
+    groups[category].push(product)
+    return groups
+  }, {})
+
+  // Group services by category
+  const groupedServices = filteredServices.reduce((groups, service) => {
+    const category = service.category || 'Uncategorized'
+    if (!groups[category]) {
+      groups[category] = []
+    }
+    groups[category].push(service)
+    return groups
+  }, {})
+
+  const IssueModal = ({ quote, onClose }) => {
+    if (!quote) return null
+
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-bold text-gray-900 flex items-center">
+              <AlertTriangle className="w-5 h-5 text-red-500 mr-2" />
+              Measurement Issue Report
+            </h3>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          
+          <div className="mb-4">
+            <div className="text-sm text-gray-600 mb-2">
+              <strong>Customer:</strong> {quote.first_name} {quote.last_name}
+            </div>
+            <div className="text-sm text-gray-600 mb-2">
+              <strong>Address:</strong> {quote.street}, {quote.city}, {quote.state}
+            </div>
+            <div className="text-sm text-gray-600 mb-4">
+              <strong>Reported:</strong> {formatTime(quote.measurement_issue_reported_at)}
+            </div>
+          </div>
+          
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Issue Description:
+            </label>
+            <div className="bg-gray-50 p-3 rounded-lg text-sm text-gray-900">
+              {quote.measurement_issue_description}
+            </div>
+          </div>
+          
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Close
+            </button>
+            <button
+              onClick={() => resolveIssue(quote.token)}
+              className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+            >
+              Mark as Resolved
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-center text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-7xl mx-auto">
+        {/* Header with Tabs */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+              <p className="text-gray-600">Manage quotes, measurements, packages, products, and services</p>
+            </div>
+            <div className="text-right">
+              <div className="text-sm text-gray-500">
+                {activeTab === 'quotes' ? 'Total Quotes' : 
+                 activeTab === 'packages' ? 'Total Packages' : 
+                 activeTab === 'products' ? 'Total Products' : 'Total Services'}
+              </div>
+              <div className="text-2xl font-bold text-blue-600">
+                {activeTab === 'quotes' ? quotes.length : 
+                 activeTab === 'packages' ? packages.length : 
+                 activeTab === 'products' ? products.length : services.length}
+              </div>
+            </div>
+          </div>
+          
+          {/* Tab Navigation */}
+          <div className="flex space-x-1 bg-gray-100 rounded-lg p-1">
+            <button
+              onClick={() => setActiveTab('quotes')}
+              className={`flex-1 flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === 'quotes'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Settings className="w-4 h-4 mr-2" />
+              Quote Management
+            </button>
+            <button
+              onClick={() => setActiveTab('packages')}
+              className={`flex-1 flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === 'packages'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Package className="w-4 h-4 mr-2" />
+              Package Management
+            </button>
+            <button
+              onClick={() => setActiveTab('products')}
+              className={`flex-1 flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === 'products'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Box className="w-4 h-4 mr-2" />
+              Product Management
+            </button>
+            <button
+              onClick={() => setActiveTab('services')}
+              className={`flex-1 flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === 'services'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Wrench className="w-4 h-4 mr-2" />
+              Services Management
+            </button>
+          </div>
+        </div>
+
+        {/* Quotes Tab Content */}
+        {activeTab === 'quotes' && (
+          <>
+            {/* Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+              <div className="bg-yellow-50 rounded-lg p-4">
+                <div className="flex items-center">
+                  <Clock className="w-8 h-8 text-yellow-600 mr-3" />
+                  <div>
+                    <div className="text-2xl font-bold text-yellow-600">
+                      {quotes.filter(q => !q.measurements_ready).length}
+                    </div>
+                    <div className="text-sm text-yellow-700">Pending Measurements</div>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="bg-green-50 rounded-lg p-4">
+                <div className="flex items-center">
+                  <CheckCircle className="w-8 h-8 text-green-600 mr-3" />
+                  <div>
+                    <div className="text-2xl font-bold text-green-600">
+                      {quotes.filter(q => q.measurements_ready).length}
+                    </div>
+                    <div className="text-sm text-green-700">Ready for Quote</div>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="bg-red-50 rounded-lg p-4">
+                <div className="flex items-center">
+                  <AlertTriangle className="w-8 h-8 text-red-600 mr-3" />
+                  <div>
+                    <div className="text-2xl font-bold text-red-600">
+                      {quotes.filter(q => q.has_measurement_issue).length}
+                    </div>
+                    <div className="text-sm text-red-700">Measurement Issues</div>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="bg-blue-50 rounded-lg p-4">
+                <div className="flex items-center">
+                  <Calendar className="w-8 h-8 text-blue-600 mr-3" />
+                  <div>
+                    <div className="text-2xl font-bold text-blue-600">
+                      {quotes.filter(q => {
+                        const today = new Date()
+                        const quoteDate = new Date(q.created_at)
+                        return quoteDate.toDateString() === today.toDateString()
+                      }).length}
+                    </div>
+                    <div className="text-sm text-blue-700">Today's Quotes</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Filters and Search */}
+            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="w-5 h-5 text-gray-400 absolute left-3 top-3" />
+                    <input
+                      type="text"
+                      placeholder="Search by name, email, or address..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+                
+                <div className="flex gap-2 flex-wrap">
+                  <button
+                    onClick={() => setFilter('all')}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                      filter === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    }`}
+                  >
+                    All ({quotes.length})
+                  </button>
+                  <button
+                    onClick={() => setFilter('pending')}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                      filter === 'pending' ? 'bg-yellow-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    }`}
+                  >
+                    Pending ({quotes.filter(q => !q.measurements_ready).length})
+                  </button>
+                  <button
+                    onClick={() => setFilter('ready')}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                      filter === 'ready' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    }`}
+                  >
+                    Ready ({quotes.filter(q => q.measurements_ready).length})
+                  </button>
+                  <button
+                    onClick={() => setFilter('issues')}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                      filter === 'issues' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    }`}
+                  >
+                    Issues ({quotes.filter(q => q.has_measurement_issue).length})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Quotes Table */}
+            <div className="bg-white rounded-lg shadow-md overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Customer
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Contact
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Address
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Details
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {filteredQuotes.map((quote) => (
+                      <tr key={quote.token} className={`hover:bg-gray-50 ${quote.has_measurement_issue ? 'bg-red-50' : ''}`}>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex items-center">
+                            {quote.has_measurement_issue && (
+                              <AlertTriangle 
+                                className="w-5 h-5 text-red-500 mr-2 cursor-pointer hover:text-red-600" 
+                                onClick={() => setShowIssueModal(quote)}
+                                title="Customer reported measurement issue - click to view details"
+                              />
+                            )}
+                            <div>
+                              <div className="text-sm font-medium text-gray-900">
+                                <a 
+                                  href={`/admin/customer/${quote.token}`}
+                                  className="text-blue-600 hover:text-blue-800 hover:underline"
+                                >
+                                  {quote.first_name} {quote.last_name}
+                                </a>
+                              </div>
+                              <div className="text-sm text-gray-500">
+                                Submitted {formatTime(quote.created_at)}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="space-y-1">
+                            <div className="flex items-center text-sm text-gray-900">
+                              <Phone className="w-4 h-4 mr-2 text-gray-400" />
+                              {quote.phone}
+                            </div>
+                            <div className="flex items-center text-sm text-gray-900">
+                              <Mail className="w-4 h-4 mr-2 text-gray-400" />
+                              {quote.email}
+                            </div>
+                          </div>
+                        </td>
+                        
+                        <td className="px-6 py-4">
+                          <div className="flex items-start">
+                            <MapPin className="w-4 h-4 mr-2 text-gray-400 mt-0.5" />
+                            <div className="text-sm text-gray-900">
+                              {quote.street}<br />
+                              {quote.city}, {quote.state} {quote.zip}
+                            </div>
+                          </div>
+                        </td>
+                        
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {quote.roof_type && (
+                              <div className="mb-1">
+                                <span className="font-medium">Roof:</span> {quote.roof_type}
+                              </div>
+                            )}
+                            {quote.urgency && (
+                              <div className="mb-1">
+                                <span className="font-medium">Timeline:</span> {quote.urgency}
+                              </div>
+                            )}
+                            {quote.current_issues && (
+                              <div className="text-xs text-gray-600 max-w-xs truncate">
+                                <span className="font-medium">Issues:</span> {quote.current_issues}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="space-y-1">
+                            {quote.measurements_ready ? (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                <CheckCircle className="w-4 h-4 mr-1" />
+                                Ready for Quote
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                <Clock className="w-4 h-4 mr-1" />
+                                Pending Measurements
+                              </span>
+                            )}
+                            
+                            {quote.has_measurement_issue && (
+                              <div>
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                  <AlertTriangle className="w-3 h-3 mr-1" />
+                                  Issue Reported
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        
+                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                          <div className="space-y-2">
+                            {!quote.measurements_ready ? (
+                              <button
+                                onClick={() => markAsReady(quote.token, quote.first_name)}
+                                disabled={processingToken === quote.token}
+                                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {processingToken === quote.token ? (
+                                  <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white inline-block mr-2"></div>
+                                    Processing...
+                                  </>
+                                ) : (
+                                  'Mark as Ready'
+                                )}
+                              </button>
+                            ) : (
+                              <div className="text-green-600 font-medium">
+                                ✅ SMS Sent
+                              </div>
+                            )}
+                            
+                            {quote.has_measurement_issue && (
+                              <div>
+                                <button
+                                  onClick={() => setShowResolveModal(quote)}
+                                  className="bg-red-600 text-white px-3 py-1 rounded text-xs hover:bg-red-700 transition-colors"
+                                >
+                                  Resolve Issue
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              
+              {filteredQuotes.length === 0 && (
+                <div className="text-center py-12">
+                  <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No quotes found</h3>
+                  <p className="text-gray-500">
+                    {searchTerm || filter !== 'all' 
+                      ? 'Try adjusting your search or filter criteria.'
+                      : 'No quote requests have been submitted yet.'
+                    }
+                  </p>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Packages Tab Content */}
+        {activeTab === 'packages' && (
+          <>
+            {/* Package Controls */}
+            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+              <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="w-5 h-5 text-gray-400 absolute left-3 top-3" />
+                    <input
+                      type="text"
+                      placeholder="Search packages by brand, line, or features..."
+                      value={packageSearchTerm}
+                      onChange={(e) => setPackageSearchTerm(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+                
+                <button
+                  onClick={() => {
+                    setEditingPackage(null)
+                    setShowPackageModal(true)
+                  }}
+                  className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Package
+                </button>
+              </div>
+            </div>
+
+            {/* Packages Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+              {filteredPackages.map((pkg) => (
+                <div key={pkg.id} className="bg-white rounded-lg shadow-md p-6">
+                  <div className="flex items-start justify-between mb-4">
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-900">{pkg.brand}</h3>
+                      <p className="text-gray-600">{pkg.line}</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xl font-bold text-blue-600">
+                        ${pkg.price?.toLocaleString() || 'N/A'}
+                      </div>
+                      <div className="text-xs text-gray-500">complete system</div>
+                    </div>
+                  </div>
+                  
+                  <p className="text-sm text-gray-700 mb-4">{pkg.description}</p>
+                  
+                  {/* Package Specifications */}
+                  <div className="bg-gray-50 rounded-lg p-3 mb-4">
+                    <div className="text-xs font-semibold text-gray-700 mb-2">Specifications:</div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-gray-600">Warranty:</span>
+                        <span className="font-medium text-gray-900">{pkg.warranty || 'N/A'}</span>
+                      </div>
+                      {pkg.wind_rating && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-gray-600">Wind Rating:</span>
+                          <span className="font-medium text-gray-900">{pkg.wind_rating}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-xs">
+                        <span className="text-gray-600">Hail Rating:</span>
+                        <span className="font-medium text-gray-900">{pkg.hail_rating || 'Class 2'}</span>
+                      </div>
+                      {pkg.algae_protection && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-gray-600">Algae Protection:</span>
+                          <span className="font-medium text-gray-900">{pkg.algae_protection}</span>
+                        </div>
+                      )}
+                      {pkg.est_lifespan && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-gray-600">Est. Life Span:</span>
+                          <span className="font-medium text-gray-900">{pkg.est_lifespan}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Features */}
+                  {pkg.features && pkg.features.length > 0 && (
+                    <div className="mb-4">
+                      <div className="text-xs font-semibold text-gray-700 mb-1">Features:</div>
+                      <ul className="text-xs text-gray-600 space-y-1">
+                        {pkg.features.slice(0, 3).map((feature, index) => (
+                          <li key={index} className="flex items-start">
+                            <CheckCircle className="w-3 h-3 text-green-500 mr-1 mt-0.5 flex-shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                        {pkg.features.length > 3 && (
+                          <li className="text-gray-500">
+                            +{pkg.features.length - 3} more features
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                  
+                  {/* Categories */}
+                  {pkg.categories && pkg.categories.length > 0 && (
+                    <div className="mb-4">
+                      <div className="text-xs font-semibold text-gray-700 mb-1">Categories:</div>
+                      <div className="flex flex-wrap gap-1">
+                        {pkg.categories.map(category => (
+                          <span key={category} className="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full">
+                            {category.replace('-', ' ')}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Status */}
+                  <div className="mb-4">
+                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                      pkg.active !== false ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      {pkg.active !== false ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  
+                  {/* Actions */}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        setEditingPackage(pkg)
+                        setShowPackageModal(true)
+                      }}
+                      className="flex-1 flex items-center justify-center px-3 py-2 border border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors"
+                    >
+                      <Edit className="w-4 h-4 mr-1" />
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => deletePackage(pkg.id)}
+                      disabled={deletingPackage === pkg.id}
+                      className="flex items-center justify-center px-3 py-2 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-50"
+                    >
+                      {deletingPackage === pkg.id ? (
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-red-600"></div>
+                      ) : (
+                        <Trash2 className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            {filteredPackages.length === 0 && (
+              <div className="bg-white rounded-lg shadow-md p-12 text-center">
+                <Package className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No packages found</h3>
+                <p className="text-gray-500 mb-4">
+                  {packageSearchTerm 
+                    ? 'Try adjusting your search criteria.'
+                    : 'Get started by adding your first roof package.'
+                  }
+                </p>
+                {!packageSearchTerm && (
+                  <button
+                    onClick={() => {
+                      setEditingPackage(null)
+                      setShowPackageModal(true)
+                    }}
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Your First Package
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Products Tab Content */}
+        {activeTab === 'products' && (
+          <>
+            {/* Product Controls */}
+            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+              <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+                <div className="flex flex-col sm:flex-row gap-4 flex-1">
+                  <div className="flex-1">
+                    <div className="relative">
+                      <Search className="w-5 h-5 text-gray-400 absolute left-3 top-3" />
+                      <input
+                        type="text"
+                        placeholder="Search products by name, brand, or SKU..."
+                        value={productSearchTerm}
+                        onChange={(e) => setProductSearchTerm(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <select
+                      value={productCategoryFilter}
+                      onChange={(e) => setProductCategoryFilter(e.target.value)}
+                      className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                      <option value="all">All Categories</option>
+                      {getProductCategories().map(category => (
+                        <option key={category} value={category}>{category}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                
+                <button
+                  onClick={() => {
+                    setEditingProduct(null)
+                    setShowProductModal(true)
+                  }}
+                  className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Product
+                </button>
+              </div>
+            </div>
+
+            {/* Products by Category */}
+            {Object.keys(groupedProducts).length > 0 ? (
+              <div className="space-y-6">
+                {Object.entries(groupedProducts).sort(([a], [b]) => a.localeCompare(b)).map(([category, products]) => (
+                  <div key={category} className="bg-white rounded-lg shadow-md">
+                    <div className="bg-gray-50 px-6 py-4 border-b">
+                      <h3 className="text-lg font-bold text-gray-900 flex items-center">
+                        <Box className="w-5 h-5 mr-2 text-blue-600" />
+                        {category}
+                        <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full">
+                          {products.length} product{products.length !== 1 ? 's' : ''}
+                        </span>
+                      </h3>
+                    </div>
+                    
+                    <div className="p-6">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {products.map((product) => (
+                          <div key={product.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-bold text-gray-900 truncate">{product.name}</h4>
+                                <p className="text-xs text-gray-600">{product.brand}</p>
+                                {product.sku && (
+                                  <p className="text-xs text-gray-500 font-mono">{product.sku}</p>
+                                )}
+                              </div>
+                              <div className="ml-2 text-right flex-shrink-0">
+                                <div className="text-lg font-bold text-blue-600">
+                                  ${product.price_per_unit?.toFixed(2) || '0.00'}
+                                </div>
+                                <div className="text-xs text-gray-500">per {product.unit_of_measure}</div>
+                              </div>
+                            </div>
+                            
+                            {product.description && (
+                              <p className="text-xs text-gray-600 mb-3 line-clamp-2">{product.description}</p>
+                            )}
+                            
+                            <div className="flex items-center justify-between">
+                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                                product.active !== false ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'
+                              }`}>
+                                {product.active !== false ? 'Active' : 'Inactive'}
+                              </span>
+                              
+                              <div className="flex gap-1">
+                                <button
+                                  onClick={() => {
+                                    setEditingProduct(product)
+                                    setShowProductModal(true)
+                                  }}
+                                  className="p-1.5 text-blue-600 border border-blue-600 rounded hover:bg-blue-50 transition-colors"
+                                  title="Edit Product"
+                                >
+                                  <Edit className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={() => deleteProduct(product.id)}
+                                  disabled={deletingProduct === product.id}
+                                  className="p-1.5 text-red-600 border border-red-600 rounded hover:bg-red-50 transition-colors disabled:opacity-50"
+                                  title="Delete Product"
+                                >
+                                  {deletingProduct === product.id ? (
+                                    <div className="animate-spin rounded-full h-3 w-3 border-b border-red-600"></div>
+                                  ) : (
+                                    <Trash2 className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-white rounded-lg shadow-md p-12 text-center">
+                <Box className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No products found</h3>
+                <p className="text-gray-500 mb-4">
+                  {productSearchTerm || productCategoryFilter !== 'all'
+                    ? 'Try adjusting your search or filter criteria.'
+                    : 'Get started by adding your first product.'
+                  }
+                </p>
+                {!productSearchTerm && productCategoryFilter === 'all' && (
+                  <button
+                    onClick={() => {
+                      setEditingProduct(null)
+                      setShowProductModal(true)
+                    }}
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Your First Product
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Services Tab Content */}
+        {activeTab === 'services' && (
+          <>
+            {/* Service Controls */}
+            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+              <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+                <div className="flex flex-col sm:flex-row gap-4 flex-1">
+                  <div className="flex-1">
+                    <div className="relative">
+                      <Search className="w-5 h-5 text-gray-400 absolute left-3 top-3" />
+                      <input
+                        type="text"
+                        placeholder="Search services by name or description..."
+                        value={serviceSearchTerm}
+                        onChange={(e) => setServiceSearchTerm(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <select
+                      value={serviceCategoryFilter}
+                      onChange={(e) => setServiceCategoryFilter(e.target.value)}
+                      className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                      <option value="all">All Categories</option>
+                      {getServiceCategories().map(category => (
+                        <option key={category} value={category}>{category}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                
+                <button
+                  onClick={() => {
+                    setEditingService(null)
+                    setShowServiceModal(true)
+                  }}
+                  className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Service
+                </button>
+              </div>
+            </div>
+
+            {/* Services by Category */}
+            {Object.keys(groupedServices).length > 0 ? (
+              <div className="space-y-6">
+                {Object.entries(groupedServices).sort(([a], [b]) => a.localeCompare(b)).map(([category, services]) => (
+                  <div key={category} className="bg-white rounded-lg shadow-md">
+                    <div className="bg-gray-50 px-6 py-4 border-b">
+                      <h3 className="text-lg font-bold text-gray-900 flex items-center">
+                        <Wrench className="w-5 h-5 mr-2 text-blue-600" />
+                        {category}
+                        <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full">
+                          {services.length} service{services.length !== 1 ? 's' : ''}
+                        </span>
+                      </h3>
+                    </div>
+                    
+                    <div className="p-6">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {services.map((service) => (
+                          <div key={service.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-bold text-gray-900 truncate">{service.service_name}</h4>
+                                <p className="text-xs text-gray-600">{service.category}</p>
+                              </div>
+                              <div className="ml-2 text-right flex-shrink-0">
+                                <div className="text-lg font-bold text-blue-600">
+                                  ${service.price_per_unit?.toFixed(2) || '0.00'}
+                                </div>
+                                <div className="text-xs text-gray-500">per {service.unit_of_measure}</div>
+                              </div>
+                            </div>
+                            
+                            {service.description && (
+                              <p className="text-xs text-gray-600 mb-3 line-clamp-2">{service.description}</p>
+                            )}
+                            
+                            <div className="flex items-center justify-between">
+                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                                service.active !== false ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'
+                              }`}>
+                                {service.active !== false ? 'Active' : 'Inactive'}
+                              </span>
+                              
+                              <div className="flex gap-1">
+                                <button
+                                  onClick={() => {
+                                    setEditingService(service)
+                                    setShowServiceModal(true)
+                                  }}
+                                  className="p-1.5 text-blue-600 border border-blue-600 rounded hover:bg-blue-50 transition-colors"
+                                  title="Edit Service"
+                                >
+                                  <Edit className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={() => deleteService(service.id)}
+                                  disabled={deletingService === service.id}
+                                  className="p-1.5 text-red-600 border border-red-600 rounded hover:bg-red-50 transition-colors disabled:opacity-50"
+                                  title="Delete Service"
+                                >
+                                  {deletingService === service.id ? (
+                                    <div className="animate-spin rounded-full h-3 w-3 border-b border-red-600"></div>
+                                  ) : (
+                                    <Trash2 className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-white rounded-lg shadow-md p-12 text-center">
+                <Wrench className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No services found</h3>
+                <p className="text-gray-500 mb-4">
+                  {serviceSearchTerm || serviceCategoryFilter !== 'all'
+                    ? 'Try adjusting your search or filter criteria.'
+                    : 'Get started by adding your first service.'
+                  }
+                </p>
+                {!serviceSearchTerm && serviceCategoryFilter === 'all' && (
+                  <button
+                    onClick={() => {
+                      setEditingService(null)
+                      setShowServiceModal(true)
+                    }}
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Your First Service
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Issue Modal */}
+        {showIssueModal && (
+          <IssueModal 
+            quote={showIssueModal} 
+            onClose={() => setShowIssueModal(null)} 
+          />
+        )}
+
+        {/* Resolve Modal */}
+        <ResolveModal 
+          isOpen={!!showResolveModal}
+          quote={showResolveModal} 
+          onClose={() => {
+            setShowResolveModal(null)
+            setResolveResponse('')
+          }}
+          resolveResponse={resolveResponse}
+          setResolveResponse={setResolveResponse}
+          resolvingIssue={resolvingIssue}
+          onResolve={resolveIssue}
+        />
+
+        {/* Package Modal */}
+        <PackageModal
+          isOpen={showPackageModal}
+          onClose={() => {
+            setShowPackageModal(false)
+            setEditingPackage(null)
+          }}
+          package={editingPackage}
+          onSave={savePackage}
+          saving={savingPackage}
+          packageProducts={packageProducts}
+          packageServices={packageServices}
+          availableProducts={availableProducts}
+          availableServices={availableServices}
+          loadingPackageProducts={loadingPackageProducts}
+          loadingPackageServices={loadingPackageServices}
+          onFetchPackageProducts={fetchPackageProducts}
+          onFetchPackageServices={fetchPackageServices}
+          onFetchAvailableProducts={fetchAvailableProducts}
+          onFetchAvailableServices={fetchAvailableServices}
+          onAddProductToPackage={addProductToPackage}
+          onAddServiceToPackage={addServiceToPackage}
+          onRemoveProductFromPackage={removeProductFromPackage}
+          onRemoveServiceFromPackage={removeServiceFromPackage}
+          showAddProductModal={showAddProductModal}
+          setShowAddProductModal={setShowAddProductModal}
+          showAddServiceModal={showAddServiceModal}
+          setShowAddServiceModal={setShowAddServiceModal}
+          addingProduct={addingProduct}
+          addingService={addingService}
+        />
+
+        {/* Product Modal */}
+        <ProductModal
+          isOpen={showProductModal}
+          onClose={() => {
+            setShowProductModal(false)
+            setEditingProduct(null)
+          }}
+          product={editingProduct}
+          onSave={saveProduct}
+          saving={savingProduct}
+        />
+
+        {/* Service Modal */}
+        <ServiceModal
+          isOpen={showServiceModal}
+          onClose={() => {
+            setShowServiceModal(false)
+            setEditingService(null)
+          }}
+          service={editingService}
+          onSave={saveService}
+          saving={savingService}
+        />
+      </div>
+    </div>
+  )
+}

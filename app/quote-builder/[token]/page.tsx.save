@@ -1,0 +1,1508 @@
+'use client'
+import React, { useState, useEffect } from 'react'
+import { ArrowLeft, DollarSign, Shield, Clock, Wind, Zap, Leaf, CheckCircle, ChevronRight } from 'lucide-react'
+
+export default function QuoteBuilder({ params }) {
+  const token = params?.token
+  const [currentStep, setCurrentStep] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [customerData, setCustomerData] = useState(null)
+  const [selectedPriority, setSelectedPriority] = useState(null)
+  const [selectedPackage, setSelectedPackage] = useState(null)
+  const [selectedColor, setSelectedColor] = useState(null)
+
+  // Fetch customer data and measurements
+  useEffect(() => {
+    if (token) {
+      fetchCustomerData()
+    }
+  }, [token])
+
+  const fetchCustomerData = async () => {
+    try {
+      const response = await fetch(`/api/status/${token}`)
+      if (response.ok) {
+        const data = await response.json()
+        setCustomerData(data)
+      }
+    } catch (error) {
+      console.error('Error fetching customer data:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Priority options
+  const priorities = [
+    {
+      id: 'lowest-price',
+      title: 'Lowest Price',
+      icon: DollarSign,
+      description: 'Budget-friendly options that provide excellent value',
+      color: 'green'
+    },
+    {
+      id: 'best-warranty',
+      title: 'Best Warranty',
+      icon: Shield,
+      description: 'Maximum protection with industry-leading warranty coverage',
+      color: 'blue'
+    },
+    {
+      id: 'longest-lifespan',
+      title: 'Longest Lifespan',
+      icon: Clock,
+      description: 'Premium materials designed to last 50+ years',
+      color: 'purple'
+    },
+    {
+      id: 'wind-resistance',
+      title: 'Highest Wind Resistance',
+      icon: Wind,
+      description: 'Maximum protection against high winds and storms',
+      color: 'gray'
+    },
+    {
+      id: 'hail-resistance',
+      title: 'Best Hail Resistance',
+      icon: Zap,
+      description: 'Class 4 impact rating for maximum hail protection',
+      color: 'orange'
+    },
+    {
+      id: 'algae-protection',
+      title: 'Best Algae Protection',
+      icon: Leaf,
+      description: 'Advanced protection against algae and discoloration',
+      color: 'emerald'
+    }
+  ]
+
+  // Sample packages based on priority (you'll customize these)
+  const packagesByPriority = {
+    'lowest-price': [
+      {
+        id: 'budget-atlas',
+        brand: 'Atlas',
+        line: 'StormMaster Slate',
+        price: 12500,
+        warranty: '30 Year Limited',
+        features: ['Algae Protection', 'Wind Resistance up to 110 mph', 'Class A Fire Rating'],
+        description: 'Quality protection at an affordable price'
+      },
+      {
+        id: 'budget-tamko',
+        brand: 'TAMKO',
+        line: 'Heritage',
+        price: 13200,
+        warranty: '30 Year Limited',
+        features: ['StormFighter Technology', 'Algae Protection', 'Enhanced Durability'],
+        description: 'Reliable performance with proven technology'
+      },
+      {
+        id: 'budget-iko',
+        brand: 'IKO',
+        line: 'Cambridge',
+        price: 12800,
+        warranty: '25 Year Limited',
+        features: ['Dual Protection Shingles', 'Algae Resistance', 'Great Value'],
+        description: 'Dependable roofing at a great price point'
+      }
+    ],
+    'best-warranty': [
+      {
+        id: 'warranty-gaf',
+        brand: 'GAF',
+        line: 'Timberline HDZ',
+        price: 18500,
+        warranty: 'Lifetime Limited + 50 Year Golden Pledge',
+        features: ['LayerLock Technology', 'StainGuard Plus Algae Protection', 'WindProven 130mph'],
+        description: 'Industry-leading warranty coverage and protection'
+      },
+      {
+        id: 'warranty-certainteed',
+        brand: 'CertainTeed',
+        line: 'Landmark Pro',
+        price: 17800,
+        warranty: 'Lifetime Limited + SureStart Protection',
+        features: ['Advanced protection', 'Algae resistance', 'Enhanced wind warranty'],
+        description: 'Comprehensive warranty with SureStart protection'
+      },
+      {
+        id: 'warranty-owens',
+        brand: 'Owens Corning',
+        line: 'Duration',
+        price: 18200,
+        warranty: 'Lifetime Limited + TruPledge Warranty',
+        features: ['SureNail Technology', 'StreakGuard Algae Protection', 'TruDefinition Color'],
+        description: 'Premium warranty protection with proven performance'
+      }
+    ],
+    'longest-lifespan': [
+      {
+        id: 'premium-owens',
+        brand: 'Owens Corning',
+        line: 'Duration Storm',
+        price: 22500,
+        warranty: 'Lifetime Limited',
+        features: ['SureNail Technology', 'Class 4 Impact Resistance', 'TruDefinition Color'],
+        description: 'Premium materials engineered for maximum durability'
+      },
+      {
+        id: 'premium-iko',
+        brand: 'IKO',
+        line: 'Dynasty',
+        price: 21200,
+        warranty: 'Lifetime Limited',
+        features: ['ArmourGrip Technology', 'Fasttrack Installation', 'Premium Granules'],
+        description: 'Luxury shingles built to last generations'
+      },
+      {
+        id: 'premium-gaf',
+        brand: 'GAF',
+        line: 'Timberline UHDZ',
+        price: 23800,
+        warranty: 'Lifetime Limited',
+        features: ['Ultra HD Performance', 'LayerLock Technology', 'WindProven Technology'],
+        description: 'Ultimate performance and longevity'
+      }
+    ],
+    'wind-resistance': [
+      {
+        id: 'wind-gaf',
+        brand: 'GAF',
+        line: 'Timberline UHDZ',
+        price: 24500,
+        warranty: 'Lifetime Limited',
+        features: ['WindProven 150mph', 'Ultra HD Performance', 'LayerLock Technology'],
+        description: 'Maximum wind protection with proven performance'
+      },
+      {
+        id: 'wind-malarkey',
+        brand: 'Malarkey',
+        line: 'Vista',
+        price: 23800,
+        warranty: 'Lifetime Limited',
+        features: ['Zone Fastening System', '115mph Wind Warranty', 'Upcycled Materials'],
+        description: 'Innovative wind resistance technology'
+      },
+      {
+        id: 'wind-certainteed',
+        brand: 'CertainTeed',
+        line: 'Grand Manor',
+        price: 25200,
+        warranty: 'Lifetime Limited',
+        features: ['Enhanced Wind Resistance', 'Premium Performance', 'Luxury Appearance'],
+        description: 'Superior wind protection with luxury styling'
+      }
+    ],
+    'hail-resistance': [
+      {
+        id: 'impact-owens',
+        brand: 'Owens Corning',
+        line: 'Duration Storm',
+        price: 22500,
+        warranty: 'Lifetime Limited',
+        features: ['Class 4 Impact Rating', 'SureNail Technology', 'Impact Tested'],
+        description: 'Maximum hail protection with Class 4 impact rating'
+      },
+      {
+        id: 'impact-certainteed',
+        brand: 'CertainTeed',
+        line: 'NorthGate',
+        price: 23200,
+        warranty: 'Lifetime Limited',
+        features: ['Class 4 Impact Rating', 'Advanced Impact Protection', 'Enhanced Durability'],
+        description: 'Superior impact resistance for severe weather areas'
+      },
+      {
+        id: 'impact-gaf',
+        brand: 'GAF',
+        line: 'Timberline ArmorShield II',
+        price: 24800,
+        warranty: 'Lifetime Limited',
+        features: ['Class 4 Impact Rating', 'WindProven Technology', 'LayerLock Technology'],
+        description: 'Ultimate hail protection with advanced technology'
+      }
+    ],
+    'algae-protection': [
+      {
+        id: 'algae-gaf',
+        brand: 'GAF',
+        line: 'Timberline HDZ',
+        price: 18500,
+        warranty: 'Lifetime Limited',
+        features: ['StainGuard Plus Technology', '25 Year Algae Warranty', 'Enhanced Protection'],
+        description: 'Advanced algae protection keeps your roof looking new'
+      },
+      {
+        id: 'algae-atlas',
+        brand: 'Atlas',
+        line: 'Pinnacle Pristine',
+        price: 19200,
+        warranty: 'Lifetime Limited',
+        features: ['Scotchgard Protector', 'Premium Algae Resistance', 'Color Protection'],
+        description: 'Superior stain and algae protection technology'
+      },
+      {
+        id: 'algae-malarkey',
+        brand: 'Malarkey',
+        line: 'Legacy',
+        price: 18800,
+        warranty: 'Lifetime Limited',
+        features: ['Algae Resistant Granules', 'NEX Polymer Technology', 'Upcycled Materials'],
+        description: 'Innovative algae protection with sustainable materials'
+      }
+    ]
+  }
+
+  const getColorOptions = (packageId) => {
+    // Sample colors - you'd customize these per product line
+    return [
+      { name: 'Charcoal', hex: '#36454F' },
+      { name: 'Weathered Wood', hex: '#8B7355' },
+      { name: 'Mission Brown', hex: '#654321' },
+      { name: 'Pewter Gray', hex: '#A8A8A8' },
+      { name: 'Hunter Green', hex: '#355E3B' },
+      { name: 'Slate', hex: '#708090' }
+    ]
+  }
+
+  const calculateTotal = () => {
+    if (!selectedPackage || !customerData?.measurements) return 0
+    
+    // Simple calculation - you'll make this more sophisticated
+    const basePrice = selectedPackage.price
+    const measurements = customerData.measurements
+    const totalSquare = parseFloat(measurements.total_square) || 24
+    
+    return Math.round(basePrice * (totalSquare / 24)) // Assumes base price is for 24 squares
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-center text-gray-600">Loading quote builder...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!customerData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8 text-center">
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Quote Not Found</h2>
+          <p className="text-gray-600">Unable to load your quote information.</p>
+        </div>
+      </div>
+    )
+  }
+
+  const renderStep1 = () => (
+    <div className="space-y-6">
+      <div className="text-center mb-8">
+        <h2 className="text-3xl font-bold text-gray-900 mb-4">What's Most Important to You?</h2>
+        <p className="text-lg text-gray-600">
+          We'll recommend the best roofing options based on your priorities
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {priorities.map((priority) => {
+          const Icon = priority.icon
+          const isSelected = selectedPriority?.id === priority.id
+          
+          return (
+            <div
+              key={priority.id}
+              onClick={() => setSelectedPriority(priority)}
+              className={`p-6 rounded-xl border-2 cursor-pointer transition-all ${
+                isSelected
+                  ? `border-${priority.color}-500 bg-${priority.color}-50`
+                  : 'border-gray-200 hover:border-gray-300 hover:shadow-md'
+              }`}
+            >
+              <div className="text-center">
+                <div className={`w-16 h-16 mx-auto mb-4 rounded-full bg-${priority.color}-600 flex items-center justify-center`}>
+                  <Icon className="w-8 h-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">{priority.title}</h3>
+                <p className="text-gray-600 text-sm">{priority.description}</p>
+                {isSelected && (
+                  <div className="mt-4">
+                    <CheckCircle className={`w-6 h-6 text-${priority.color}-600 mx-auto`} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+
+  const renderStep2 = () => {
+    const packages = packagesByPriority[selectedPriority.id] || []
+    
+    return (
+      <div className="space-y-6">
+        <div className="text-center mb-8">
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">
+            Perfect! Here Are Your Best Options for {selectedPriority.title}
+          </h2>
+          <p className="text-lg text-gray-600">
+            These packages are specifically chosen to excel in what matters most to you
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {packages.map((pkg) => {
+            const isSelected = selectedPackage?.id === pkg.id
+            
+            return (
+              <div
+                key={pkg.id}
+                onClick={() => setSelectedPackage(pkg)}
+                className={`p-6 rounded-xl border-2 cursor-pointer transition-all ${
+                  isSelected
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 hover:border-gray-300 hover:shadow-lg'
+                }`}
+              >
+                <div className="mb-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 className="text-xl font-bold text-gray-900">{pkg.brand}</h3>
+                      <p className="text-lg text-gray-600">{pkg.line}</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-2xl font-bold text-blue-600">
+                        ${pkg.price.toLocaleString()}
+                      </div>
+                      <div className="text-xs text-gray-500">complete system</div>
+                    </div>
+                  </div>
+                  
+                  <p className="text-gray-700 mb-3 text-sm">{pkg.description}</p>
+                  
+                  <div className="mb-3">
+                    <div className="text-xs font-semibold text-gray-700 mb-1">Warranty:</div>
+                    <div className="text-xs text-gray-600">{pkg.warranty}</div>
+                  </div>
+                  
+                  <div>
+                    <div className="text-xs font-semibold text-gray-700 mb-1">Key Features:</div>
+                    <ul className="text-xs text-gray-600 space-y-1">
+                      {pkg.features.map((feature, index) => (
+                        <li key={index} className="flex items-start">
+                          <CheckCircle className="w-3 h-3 text-green-500 mr-1 mt-0.5 flex-shrink-0" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                
+                {isSelected && (
+                  <div className="mt-4 p-2 bg-blue-100 rounded-lg">
+                    <div className="flex items-center justify-center">
+                      <CheckCircle className="w-4 h-4 text-blue-600 mr-2" />
+                      <span className="font-semibold text-blue-600 text-sm">Selected</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  const renderStep3 = () => {
+    const colors = getColorOptions(selectedPackage.id)
+    
+    return (
+      <div className="space-y-6">
+        <div className="text-center mb-8">
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">Choose Your Color</h2>
+          <p className="text-lg text-gray-600">
+            Select the perfect color for your {selectedPackage.brand} {selectedPackage.line} roof
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {colors.map((color) => {
+            const isSelected = selectedColor?.name === color.name
+            
+            return (
+              <div
+                key={color.name}
+                onClick={() => setSelectedColor(color)}
+                className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                  isSelected
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 hover:border-gray-300'
+                }`}
+              >
+                <div className="text-center">
+                  <div
+                    className="w-16 h-16 mx-auto mb-3 rounded-full border-2 border-gray-300"
+                    style={{ backgroundColor: color.hex }}
+                  ></div>
+                  <div className="text-sm font-medium text-gray-900">{color.name}</div>
+                  {isSelected && (
+                    <CheckCircle className="w-5 h-5 text-blue-600 mx-auto mt-2" />
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  const renderStep4 = () => {
+    const total = calculateTotal()
+    
+    return (
+      <div className="space-y-6">
+        <div className="text-center mb-8">
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">Your Custom Roof Quote</h2>
+          <p className="text-lg text-gray-600">
+            Review your selections and complete your order
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-gray-200 p-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div>
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Your Selections</h3>
+              
+              <div className="space-y-4">
+                <div>
+                  <div className="text-sm text-gray-500">Priority</div>
+                  <div className="font-semibold">{selectedPriority.title}</div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Roofing System</div>
+                  <div className="font-semibold">{selectedPackage.brand} {selectedPackage.line}</div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Color</div>
+                  <div className="flex items-center">
+                    <div
+                      className="w-4 h-4 rounded-full border border-gray-300 mr-2"
+                      style={{ backgroundColor: selectedColor.hex }}
+                    ></div>
+                    <span className="font-semibold">{selectedColor.name}</span>
+                  </div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Warranty</div>
+                  <div className="font-semibold">{selectedPackage.warranty}</div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Property</div>
+                  <div className="font-semibold">
+                    {customerData.street}, {customerData.city}, {customerData.state}
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div>
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Investment Summary</h3>
+              
+              <div className="bg-gray-50 rounded-lg p-6">
+                <div className="space-y-3">
+                  <div className="flex justify-between">
+                    <span>Roofing System</span>
+                    <span>${total.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Installation</span>
+                    <span>Included</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Permits & Disposal</span>
+                    <span>Included</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Warranty</span>
+                    <span>Included</span>
+                  </div>
+                  <div className="border-t pt-3">
+                    <div className="flex justify-between text-xl font-bold">
+                      <span>Total Investment</span>
+                      <span className="text-blue-600">${total.toLocaleString()}</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <button className="w-full mt-6 bg-green-600 text-white py-4 px-6 rounded-lg font-semibold hover:bg-green-700 transition-colors">
+                  Schedule Installation
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const canProceed = () => {
+    switch (currentStep) {
+      case 1:
+        return selectedPriority !== null
+      case 2:
+        return selectedPackage !== null
+      case 3:
+        return selectedColor !== null
+      default:
+        return true
+    }
+  }
+
+  const nextStep = () => {
+    if (canProceed() && currentStep < 4) {
+      setCurrentStep(currentStep + 1)
+    }
+  }
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1)
+    }
+  }
+
+  const renderCurrentStep = () => {
+    switch (currentStep) {
+      case 1:
+        return renderStep1()
+      case 2:
+        return renderStep2()
+      case 3:
+        return renderStep3()
+      case 4:
+        return renderStep4()
+      default:
+        return renderStep1()
+    }
+  }
+
+  const getStepTitle = () => {
+    switch (currentStep) {
+      case 1:
+        return 'What matters most?'
+      case 2:
+        return 'Choose your package'
+      case 3:
+        return 'Select color'
+      case 4:
+        return 'Complete order'
+      default:
+        return ''
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center">
+              <button 
+                onClick={() => window.history.back()}
+                className="flex items-center text-blue-600 hover:text-blue-700 mr-6"
+              >
+                <ArrowLeft className="w-5 h-5 mr-2" />
+                Back
+              </button>
+              
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  Build Your Quote - {customerData.first_name} {customerData.last_name}
+                </h1>
+                <p className="text-gray-600">{getStepTitle()}</p>
+              </div>
+            </div>
+            
+            <div className="text-right">
+              <div className="text-sm text-gray-500">Step {currentStep} of 4</div>
+              <div className="w-32 bg-gray-200 rounded-full h-2 mt-1">
+                <div 
+                  className="bg-blue-600 h-2 rounded-full transition-all"
+                  style={{ width: `${(currentStep / 4) * 100}%` }}
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Roof Measurements Display */}
+        {customerData.measurements && (
+          <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-4">Your Roof Measurements</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              {customerData.measurements.total_square && (
+                <div className="bg-blue-50 rounded-lg p-3">
+                  <div className="text-xs text-blue-600 font-medium">Total Square</div>
+                  <div className="text-lg font-bold text-blue-900">{customerData.measurements.total_square}</div>
+                </div>
+              )}
+              {customerData.measurements.eaves && (
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <div className="text-xs text-gray-600 font-medium">Eaves (ft)</div>
+                  <div className="text-lg font-bold text-gray-900">{customerData.measurements.eaves}</div>
+                </div>
+              )}
+              {customerData.measurements.rakes && (
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <div className="text-xs text-gray-600 font-medium">Rakes (ft)</div>
+                  <div className="text-lg font-bold text-gray-900">{customerData.measurements.rakes}</div>
+                </div>
+              )}
+              {customerData.measurements.ridges && (
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <div className="text-xs text-gray-600 font-medium">Ridges (ft)</div>
+                  <div className="text-lg font-bold text-gray-900">{customerData.measurements.ridges}</div>
+                </div>
+              )}
+              {customerData.measurements.valleys && customerData.measurements.valleys !== '0' && (
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <div className="text-xs text-gray-600 font-medium">Valleys (ft)</div>
+                  <div className="text-lg font-bold text-gray-900">{customerData.measurements.valleys}</div>
+                </div>
+              )}
+              {customerData.measurements.hips && customerData.measurements.hips !== '0' && (
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <div className="text-xs text-gray-600 font-medium">Hips (ft)</div>
+                  <div className="text-lg font-bold text-gray-900">{customerData.measurements.hips}</div>
+                </div>
+              )}
+              {customerData.measurements.chimneys && customerData.measurements.chimneys !== '0' && (
+                <div className="bg-yellow-50 rounded-lg p-3">
+                  <div className="text-xs text-yellow-600 font-medium">Chimneys</div>
+                  <div className="text-lg font-bold text-yellow-900">{customerData.measurements.chimneys}</div>
+                </div>
+              )}
+              {customerData.measurements.pipe_boots && customerData.measurements.pipe_boots !== '0' && (
+                <div className="bg-yellow-50 rounded-lg p-3">
+                  <div className="text-xs text-yellow-600 font-medium">Pipe Boots</div>
+                  <div className="text-lg font-bold text-yellow-900">{customerData.measurements.pipe_boots}</div>
+                </div>
+              )}
+              {customerData.measurements.skylights && customerData.measurements.skylights !== '0' && (
+                <div className="bg-yellow-50 rounded-lg p-3">
+                  <div className="text-xs text-yellow-600 font-medium">Skylights</div>
+                  <div className="text-lg font-bold text-yellow-900">{customerData.measurements.skylights}</div>
+                </div>
+              )}
+              {customerData.measurements.waste_factor && (
+                <div className="bg-orange-50 rounded-lg p-3">
+                  <div className="text-xs text-orange-600 font-medium">Waste Factor</div>
+                  <div className="text-lg font-bold text-orange-900">{customerData.measurements.waste_factor}%</div>
+                </div>
+              )}
+            </div>
+            <div className="mt-4 text-xs text-gray-500">
+              ✓ These measurements were calculated using advanced aerial technology for maximum accuracy
+            </div>
+          </div>
+        )}
+
+        {/* Content */}
+        <div className="bg-white rounded-lg shadow-md p-8 mb-6">
+          {renderCurrentStep()}
+        </div>
+
+        {/* Navigation */}
+        {currentStep < 4 && (
+          <div className="flex justify-between">
+            <button
+              onClick={prevStep}
+              disabled={currentStep === 1}
+              className={`flex items-center px-6 py-3 rounded-lg font-semibold transition-colors ${
+                currentStep === 1
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'bg-gray-600 text-white hover:bg-gray-700'
+              }`}
+            >
+              <ArrowLeft className="w-5 h-5 mr-2" />
+              Back
+            </button>
+
+            <button
+              onClick={nextStep}
+              disabled={!canProceed()}
+              className={`flex items-center px-6 py-3 rounded-lg font-semibold transition-colors ${
+                canProceed()
+                  ? 'bg-blue-600 text-white hover:bg-blue-700'
+                  : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              }`}
+            >
+              Continue
+              <ChevronRight className="w-5 h-5 ml-2" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}'use client'
+import React, { useState, useEffect } from 'react'
+import { ArrowLeft, DollarSign, Shield, Clock, Wind, Zap, Leaf, CheckCircle, ChevronRight } from 'lucide-react'
+
+export default function QuoteBuilder({ params }) {
+  const token = params?.token
+  const [currentStep, setCurrentStep] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [customerData, setCustomerData] = useState(null)
+  const [selectedPriority, setSelectedPriority] = useState(null)
+  const [selectedPackage, setSelectedPackage] = useState(null)
+  const [selectedColor, setSelectedColor] = useState(null)
+
+  // Fetch customer data and measurements
+  useEffect(() => {
+    if (token) {
+      fetchCustomerData()
+    }
+  }, [token])
+
+  const fetchCustomerData = async () => {
+    try {
+      const response = await fetch(`/api/status/${token}`)
+      if (response.ok) {
+        const data = await response.json()
+        setCustomerData(data)
+      }
+    } catch (error) {
+      console.error('Error fetching customer data:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Priority options
+  const priorities = [
+    {
+      id: 'lowest-price',
+      title: 'Lowest Price',
+      icon: DollarSign,
+      description: 'Budget-friendly options that provide excellent value',
+      color: 'green'
+    },
+    {
+      id: 'best-warranty',
+      title: 'Best Warranty',
+      icon: Shield,
+      description: 'Maximum protection with industry-leading warranty coverage',
+      color: 'blue'
+    },
+    {
+      id: 'longest-lifespan',
+      title: 'Longest Lifespan',
+      icon: Clock,
+      description: 'Premium materials designed to last 50+ years',
+      color: 'purple'
+    },
+    {
+      id: 'wind-resistance',
+      title: 'Highest Wind Resistance',
+      icon: Wind,
+      description: 'Maximum protection against high winds and storms',
+      color: 'gray'
+    },
+    {
+      id: 'hail-resistance',
+      title: 'Best Hail Resistance',
+      icon: Zap,
+      description: 'Class 4 impact rating for maximum hail protection',
+      color: 'orange'
+    },
+    {
+      id: 'algae-protection',
+      title: 'Best Algae Protection',
+      icon: Leaf,
+      description: 'Advanced protection against algae and discoloration',
+      color: 'emerald'
+    }
+  ]
+
+  // Sample packages based on priority (you'll customize these)
+  const packagesByPriority = {
+    'lowest-price': [
+      {
+        id: 'budget-atlas',
+        brand: 'Atlas',
+        line: 'StormMaster Slate',
+        price: 12500,
+        warranty: '30 Year Limited',
+        features: ['Algae Protection', 'Wind Resistance up to 110 mph', 'Class A Fire Rating'],
+        description: 'Quality protection at an affordable price'
+      },
+      {
+        id: 'budget-tamko',
+        brand: 'TAMKO',
+        line: 'Heritage',
+        price: 13200,
+        warranty: '30 Year Limited',
+        features: ['StormFighter Technology', 'Algae Protection', 'Enhanced Durability'],
+        description: 'Reliable performance with proven technology'
+      },
+      {
+        id: 'budget-iko',
+        brand: 'IKO',
+        line: 'Cambridge',
+        price: 12800,
+        warranty: '25 Year Limited',
+        features: ['Dual Protection Shingles', 'Algae Resistance', 'Great Value'],
+        description: 'Dependable roofing at a great price point'
+      }
+    ],
+    'best-warranty': [
+      {
+        id: 'warranty-gaf',
+        brand: 'GAF',
+        line: 'Timberline HDZ',
+        price: 18500,
+        warranty: 'Lifetime Limited + 50 Year Golden Pledge',
+        features: ['LayerLock Technology', 'StainGuard Plus Algae Protection', 'WindProven 130mph'],
+        description: 'Industry-leading warranty coverage and protection'
+      },
+      {
+        id: 'warranty-certainteed',
+        brand: 'CertainTeed',
+        line: 'Landmark Pro',
+        price: 17800,
+        warranty: 'Lifetime Limited + SureStart Protection',
+        features: ['Advanced protection', 'Algae resistance', 'Enhanced wind warranty'],
+        description: 'Comprehensive warranty with SureStart protection'
+      },
+      {
+        id: 'warranty-owens',
+        brand: 'Owens Corning',
+        line: 'Duration',
+        price: 18200,
+        warranty: 'Lifetime Limited + TruPledge Warranty',
+        features: ['SureNail Technology', 'StreakGuard Algae Protection', 'TruDefinition Color'],
+        description: 'Premium warranty protection with proven performance'
+      }
+    ],
+    'longest-lifespan': [
+      {
+        id: 'premium-owens',
+        brand: 'Owens Corning',
+        line: 'Duration Storm',
+        price: 22500,
+        warranty: 'Lifetime Limited',
+        features: ['SureNail Technology', 'Class 4 Impact Resistance', 'TruDefinition Color'],
+        description: 'Premium materials engineered for maximum durability'
+      },
+      {
+        id: 'premium-iko',
+        brand: 'IKO',
+        line: 'Dynasty',
+        price: 21200,
+        warranty: 'Lifetime Limited',
+        features: ['ArmourGrip Technology', 'Fasttrack Installation', 'Premium Granules'],
+        description: 'Luxury shingles built to last generations'
+      },
+      {
+        id: 'premium-gaf',
+        brand: 'GAF',
+        line: 'Timberline UHDZ',
+        price: 23800,
+        warranty: 'Lifetime Limited',
+        features: ['Ultra HD Performance', 'LayerLock Technology', 'WindProven Technology'],
+        description: 'Ultimate performance and longevity'
+      }
+    ],
+    'wind-resistance': [
+      {
+        id: 'wind-gaf',
+        brand: 'GAF',
+        line: 'Timberline UHDZ',
+        price: 24500,
+        warranty: 'Lifetime Limited',
+        features: ['WindProven 150mph', 'Ultra HD Performance', 'LayerLock Technology'],
+        description: 'Maximum wind protection with proven performance'
+      },
+      {
+        id: 'wind-malarkey',
+        brand: 'Malarkey',
+        line: 'Vista',
+        price: 23800,
+        warranty: 'Lifetime Limited',
+        features: ['Zone Fastening System', '115mph Wind Warranty', 'Upcycled Materials'],
+        description: 'Innovative wind resistance technology'
+      },
+      {
+        id: 'wind-certainteed',
+        brand: 'CertainTeed',
+        line: 'Grand Manor',
+        price: 25200,
+        warranty: 'Lifetime Limited',
+        features: ['Enhanced Wind Resistance', 'Premium Performance', 'Luxury Appearance'],
+        description: 'Superior wind protection with luxury styling'
+      }
+    ],
+    'hail-resistance': [
+      {
+        id: 'impact-owens',
+        brand: 'Owens Corning',
+        line: 'Duration Storm',
+        price: 22500,
+        warranty: 'Lifetime Limited',
+        features: ['Class 4 Impact Rating', 'SureNail Technology', 'Impact Tested'],
+        description: 'Maximum hail protection with Class 4 impact rating'
+      },
+      {
+        id: 'impact-certainteed',
+        brand: 'CertainTeed',
+        line: 'NorthGate',
+        price: 23200,
+        warranty: 'Lifetime Limited',
+        features: ['Class 4 Impact Rating', 'Advanced Impact Protection', 'Enhanced Durability'],
+        description: 'Superior impact resistance for severe weather areas'
+      },
+      {
+        id: 'impact-gaf',
+        brand: 'GAF',
+        line: 'Timberline ArmorShield II',
+        price: 24800,
+        warranty: 'Lifetime Limited',
+        features: ['Class 4 Impact Rating', 'WindProven Technology', 'LayerLock Technology'],
+        description: 'Ultimate hail protection with advanced technology'
+      }
+    ],
+    'algae-protection': [
+      {
+        id: 'algae-gaf',
+        brand: 'GAF',
+        line: 'Timberline HDZ',
+        price: 18500,
+        warranty: 'Lifetime Limited',
+        features: ['StainGuard Plus Technology', '25 Year Algae Warranty', 'Enhanced Protection'],
+        description: 'Advanced algae protection keeps your roof looking new'
+      },
+      {
+        id: 'algae-atlas',
+        brand: 'Atlas',
+        line: 'Pinnacle Pristine',
+        price: 19200,
+        warranty: 'Lifetime Limited',
+        features: ['Scotchgard Protector', 'Premium Algae Resistance', 'Color Protection'],
+        description: 'Superior stain and algae protection technology'
+      },
+      {
+        id: 'algae-malarkey',
+        brand: 'Malarkey',
+        line: 'Legacy',
+        price: 18800,
+        warranty: 'Lifetime Limited',
+        features: ['Algae Resistant Granules', 'NEX Polymer Technology', 'Upcycled Materials'],
+        description: 'Innovative algae protection with sustainable materials'
+      }
+    ]
+  }
+
+  const getColorOptions = (packageId) => {
+    // Sample colors - you'd customize these per product line
+    return [
+      { name: 'Charcoal', hex: '#36454F' },
+      { name: 'Weathered Wood', hex: '#8B7355' },
+      { name: 'Mission Brown', hex: '#654321' },
+      { name: 'Pewter Gray', hex: '#A8A8A8' },
+      { name: 'Hunter Green', hex: '#355E3B' },
+      { name: 'Slate', hex: '#708090' }
+    ]
+  }
+
+  const calculateTotal = () => {
+    if (!selectedPackage || !customerData?.measurements) return 0
+    
+    // Simple calculation - you'll make this more sophisticated
+    const basePrice = selectedPackage.price
+    const measurements = customerData.measurements
+    const totalSquare = parseFloat(measurements.total_square) || 24
+    
+    return Math.round(basePrice * (totalSquare / 24)) // Assumes base price is for 24 squares
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-center text-gray-600">Loading quote builder...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!customerData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8 text-center">
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Quote Not Found</h2>
+          <p className="text-gray-600">Unable to load your quote information.</p>
+        </div>
+      </div>
+    )
+  }
+
+  const renderStep1 = () => (
+    <div className="space-y-6">
+      <div className="text-center mb-8">
+        <h2 className="text-3xl font-bold text-gray-900 mb-4">What's Most Important to You?</h2>
+        <p className="text-lg text-gray-600">
+          We'll recommend the best roofing options based on your priorities
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {priorities.map((priority) => {
+          const Icon = priority.icon
+          const isSelected = selectedPriority?.id === priority.id
+          
+          return (
+            <div
+              key={priority.id}
+              onClick={() => setSelectedPriority(priority)}
+              className={`p-6 rounded-xl border-2 cursor-pointer transition-all ${
+                isSelected
+                  ? `border-${priority.color}-500 bg-${priority.color}-50`
+                  : 'border-gray-200 hover:border-gray-300 hover:shadow-md'
+              }`}
+            >
+              <div className="text-center">
+                <div className={`w-16 h-16 mx-auto mb-4 rounded-full bg-${priority.color}-600 flex items-center justify-center`}>
+                  <Icon className="w-8 h-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">{priority.title}</h3>
+                <p className="text-gray-600 text-sm">{priority.description}</p>
+                {isSelected && (
+                  <div className="mt-4">
+                    <CheckCircle className={`w-6 h-6 text-${priority.color}-600 mx-auto`} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+
+  const renderStep2 = () => {
+    const packages = packagesByPriority[selectedPriority.id] || []
+    
+    return (
+      <div className="space-y-6">
+        <div className="text-center mb-8">
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">
+            Perfect! Here Are Your Best Options for {selectedPriority.title}
+          </h2>
+          <p className="text-lg text-gray-600">
+            These packages are specifically chosen to excel in what matters most to you
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {packages.map((pkg) => {
+            const isSelected = selectedPackage?.id === pkg.id
+            
+            return (
+              <div
+                key={pkg.id}
+                onClick={() => setSelectedPackage(pkg)}
+                className={`p-6 rounded-xl border-2 cursor-pointer transition-all ${
+                  isSelected
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 hover:border-gray-300 hover:shadow-lg'
+                }`}
+              >
+                <div className="mb-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 className="text-xl font-bold text-gray-900">{pkg.brand}</h3>
+                      <p className="text-lg text-gray-600">{pkg.line}</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-2xl font-bold text-blue-600">
+                        ${pkg.price.toLocaleString()}
+                      </div>
+                      <div className="text-xs text-gray-500">complete system</div>
+                    </div>
+                  </div>
+                  
+                  <p className="text-gray-700 mb-3 text-sm">{pkg.description}</p>
+                  
+                  <div className="mb-3">
+                    <div className="text-xs font-semibold text-gray-700 mb-1">Warranty:</div>
+                    <div className="text-xs text-gray-600">{pkg.warranty}</div>
+                  </div>
+                  
+                  <div>
+                    <div className="text-xs font-semibold text-gray-700 mb-1">Key Features:</div>
+                    <ul className="text-xs text-gray-600 space-y-1">
+                      {pkg.features.map((feature, index) => (
+                        <li key={index} className="flex items-start">
+                          <CheckCircle className="w-3 h-3 text-green-500 mr-1 mt-0.5 flex-shrink-0" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                
+                {isSelected && (
+                  <div className="mt-4 p-2 bg-blue-100 rounded-lg">
+                    <div className="flex items-center justify-center">
+                      <CheckCircle className="w-4 h-4 text-blue-600 mr-2" />
+                      <span className="font-semibold text-blue-600 text-sm">Selected</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  const renderStep3 = () => {
+    const colors = getColorOptions(selectedPackage.id)
+    
+    return (
+      <div className="space-y-6">
+        <div className="text-center mb-8">
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">Choose Your Color</h2>
+          <p className="text-lg text-gray-600">
+            Select the perfect color for your {selectedPackage.brand} {selectedPackage.line} roof
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {colors.map((color) => {
+            const isSelected = selectedColor?.name === color.name
+            
+            return (
+              <div
+                key={color.name}
+                onClick={() => setSelectedColor(color)}
+                className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                  isSelected
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 hover:border-gray-300'
+                }`}
+              >
+                <div className="text-center">
+                  <div
+                    className="w-16 h-16 mx-auto mb-3 rounded-full border-2 border-gray-300"
+                    style={{ backgroundColor: color.hex }}
+                  ></div>
+                  <div className="text-sm font-medium text-gray-900">{color.name}</div>
+                  {isSelected && (
+                    <CheckCircle className="w-5 h-5 text-blue-600 mx-auto mt-2" />
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  const renderStep4 = () => {
+    const total = calculateTotal()
+    
+    return (
+      <div className="space-y-6">
+        <div className="text-center mb-8">
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">Your Custom Roof Quote</h2>
+          <p className="text-lg text-gray-600">
+            Review your selections and complete your order
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-gray-200 p-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div>
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Your Selections</h3>
+              
+              <div className="space-y-4">
+                <div>
+                  <div className="text-sm text-gray-500">Priority</div>
+                  <div className="font-semibold">{selectedPriority.title}</div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Roofing System</div>
+                  <div className="font-semibold">{selectedPackage.brand} {selectedPackage.line}</div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Color</div>
+                  <div className="flex items-center">
+                    <div
+                      className="w-4 h-4 rounded-full border border-gray-300 mr-2"
+                      style={{ backgroundColor: selectedColor.hex }}
+                    ></div>
+                    <span className="font-semibold">{selectedColor.name}</span>
+                  </div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Warranty</div>
+                  <div className="font-semibold">{selectedPackage.warranty}</div>
+                </div>
+                
+                <div>
+                  <div className="text-sm text-gray-500">Property</div>
+                  <div className="font-semibold">
+                    {customerData.street}, {customerData.city}, {customerData.state}
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div>
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Investment Summary</h3>
+              
+              <div className="bg-gray-50 rounded-lg p-6">
+                <div className="space-y-3">
+                  <div className="flex justify-between">
+                    <span>Roofing System</span>
+                    <span>${total.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Installation</span>
+                    <span>Included</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Permits & Disposal</span>
+                    <span>Included</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Warranty</span>
+                    <span>Included</span>
+                  </div>
+                  <div className="border-t pt-3">
+                    <div className="flex justify-between text-xl font-bold">
+                      <span>Total Investment</span>
+                      <span className="text-blue-600">${total.toLocaleString()}</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <button className="w-full mt-6 bg-green-600 text-white py-4 px-6 rounded-lg font-semibold hover:bg-green-700 transition-colors">
+                  Schedule Installation
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const canProceed = () => {
+    switch (currentStep) {
+      case 1:
+        return selectedPriority !== null
+      case 2:
+        return selectedPackage !== null
+      case 3:
+        return selectedColor !== null
+      default:
+        return true
+    }
+  }
+
+  const nextStep = () => {
+    if (canProceed() && currentStep < 4) {
+      setCurrentStep(currentStep + 1)
+    }
+  }
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1)
+    }
+  }
+
+  const renderCurrentStep = () => {
+    switch (currentStep) {
+      case 1:
+        return renderStep1()
+      case 2:
+        return renderStep2()
+      case 3:
+        return renderStep3()
+      case 4:
+        return renderStep4()
+      default:
+        return renderStep1()
+    }
+  }
+
+  const getStepTitle = () => {
+    switch (currentStep) {
+      case 1:
+        return 'What matters most?'
+      case 2:
+        return 'Choose your package'
+      case 3:
+        return 'Select color'
+      case 4:
+        return 'Complete order'
+      default:
+        return ''
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-lg shadow-md p-4 md:p-6 mb-6">
+          <div className="flex items-center mb-4">
+            <button 
+              onClick={() => window.history.back()}
+              className="flex items-center text-blue-600 hover:text-blue-700 mr-4"
+            >
+              <ArrowLeft className="w-5 h-5 mr-2" />
+              Back
+            </button>
+            
+            <div className="text-right ml-auto">
+              <div className="text-xs text-gray-500">Step {currentStep} of 4</div>
+              <div className="w-24 bg-gray-200 rounded-full h-1.5 mt-1">
+                <div 
+                  className="bg-blue-600 h-1.5 rounded-full transition-all"
+                  style={{ width: `${(currentStep / 4) * 100}%` }}
+                ></div>
+              </div>
+            </div>
+          </div>
+          
+          <div className="text-center">
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">
+              Build Your Quote
+            </h1>
+            <div className="text-sm text-gray-600 mb-1">
+              {customerData.first_name} {customerData.last_name}
+            </div>
+            <div className="text-xs text-gray-500">
+              {customerData.street}, {customerData.city}, {customerData.state}
+            </div>
+          </div>
+          
+          <div className="text-center mt-4">
+            <p className="text-sm md:text-base text-gray-600 font-medium">{getStepTitle()}</p>
+          </div>
+        </div>
+
+        {/* Roof Measurements Display */}
+        {(customerData.measurements || true) && (
+          <div className="bg-white rounded-lg shadow-md p-4 mb-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-gray-900">Your Roof Measurements</h3>
+              <div className="text-xs text-gray-500">
+                {customerData.measurements ? 
+                  '✓ Aerial technology measurements' :
+                  '✓ Demo measurements'
+                }
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm font-semibold">
+                {customerData.measurements?.total_square || '24'} Squares
+              </div>
+              <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                {customerData.measurements?.eaves || '120'}ft Eaves
+              </div>
+              <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                {customerData.measurements?.rakes || '80'}ft Rakes
+              </div>
+              <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                {customerData.measurements?.ridges || '45'}ft Ridges
+              </div>
+              <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                {customerData.measurements?.chimneys || '1'} Chimney{(customerData.measurements?.chimneys || '1') !== '1' ? 's' : ''}
+              </div>
+              <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                {customerData.measurements?.pipe_boots || '8'} Pipe Boots
+              </div>
+              {(customerData.measurements?.valleys && customerData.measurements.valleys !== '0') && (
+                <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                  {customerData.measurements.valleys}ft Valleys
+                </div>
+              )}
+              {(customerData.measurements?.hips && customerData.measurements.hips !== '0') && (
+                <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                  {customerData.measurements.hips}ft Hips
+                </div>
+              )}
+              {(customerData.measurements?.skylights && customerData.measurements.skylights !== '0') && (
+                <div className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded-full text-sm">
+                  {customerData.measurements.skylights} Skylights
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Content */}
+        <div className="bg-white rounded-lg shadow-md p-8 mb-6">
+          {renderCurrentStep()}
+        </div>
+
+        {/* Navigation */}
+        {currentStep < 4 && (
+          <div className="flex justify-between">
+            <button
+              onClick={prevStep}
+              disabled={currentStep === 1}
+              className={`flex items-center px-6 py-3 rounded-lg font-semibold transition-colors ${
+                currentStep === 1
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'bg-gray-600 text-white hover:bg-gray-700'
+              }`}
+            >
+              <ArrowLeft className="w-5 h-5 mr-2" />
+              Back
+            </button>
+
+            <button
+              onClick={nextStep}
+              disabled={!canProceed()}
+              className={`flex items-center px-6 py-3 rounded-lg font-semibold transition-colors ${
+                canProceed()
+                  ? 'bg-blue-600 text-white hover:bg-blue-700'
+                  : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              }`}
+            >
+              Continue
+              <ChevronRight className="w-5 h-5 ml-2" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,351 @@
+// app/quote-builder/[token]/page.tsx
+'use client'
+
+import React, { useState, useEffect } from 'react';
+import { CustomerData, Package, Priority, Color } from './types';
+
+// Modal imports
+import GarageInclusionModal from './components/modals/GarageInclusionModal';
+import SkylightReplacementModal from './components/modals/SkylightReplacementModal';
+import ReportIssueModal from './components/modals/ReportIssueModal';
+import AdminResponseModal from './components/modals/AdminResponseModal';
+import MeasurementInfoModal from './components/modals/MeasurementInfoModal';
+
+// Step component imports
+import PrioritySelectionStep from './components/steps/PrioritySelectionStep';
+import PackageSelectionStep from './components/steps/PackageSelectionStep';
+import ColorSelectionStep from './components/steps/ColorSelectionStep';
+import ReviewQuoteStep from './components/steps/ReviewQuoteStep';
+
+// Shared component imports
+import QuoteHeader from './components/shared/QuoteHeader';
+import StatusBanners from './components/shared/StatusBanners';
+import MeasurementDisplay from './components/measurements/MeasurementDisplay';
+import NavigationButtons from './components/shared/NavigationButtons';
+
+// Utility imports
+import { calculateTotal } from './components/utils/calculations';
+
+export default function QuoteBuilder({ params }: { params: { token: string } }) {
+  const token = params?.token;
+  
+  // Core state
+  const [currentStep, setCurrentStep] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [customerData, setCustomerData] = useState<CustomerData | null>(null);
+  
+  // Selection state
+  const [selectedPriority, setSelectedPriority] = useState<Priority | null>(null);
+  const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
+  const [selectedColor, setSelectedColor] = useState<Color | null>(null);
+  
+  // Modal state
+  const [showGarageModal, setShowGarageModal] = useState(false);
+  const [showSkylightModal, setShowSkylightModal] = useState(false);
+  const [showReportIssue, setShowReportIssue] = useState(false);
+  const [showAdminResponse, setShowAdminResponse] = useState(false);
+  const [showInfoPopup, setShowInfoPopup] = useState<string | null>(null);
+  
+  // UI state
+  const [dismissedResolution, setDismissedResolution] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(`dismissedResolution_${token}`) === 'true';
+    }
+    return false;
+  });
+  
+  // Package state
+  const [allPackages, setAllPackages] = useState<Package[]>([]);
+  const [packagesLoading, setPackagesLoading] = useState(true);
+
+  // Fetch customer data
+  useEffect(() => {
+    if (token) {
+      fetchCustomerData();
+    }
+  }, [token]);
+
+  // Fetch packages
+  useEffect(() => {
+    fetchPackages();
+  }, []);
+
+  const fetchCustomerData = async () => {
+    try {
+      const response = await fetch(`/api/status/${token}`);
+      if (response.ok) {
+        const data = await response.json();
+        setCustomerData(data);
+        
+        let showingGarageModal = false;
+        
+        // Check for garage
+        if (data.garage_measurements && data.include_garage === null) {
+          const hasGarageMeasurements = Object.values(data.garage_measurements).some(value => 
+            value && value !== '' && value !== '0' && value !== 0
+          );
+          
+          if (hasGarageMeasurements) {
+            setShowGarageModal(true);
+            showingGarageModal = true;
+          }
+        }
+        
+        // Check for skylights (only if garage modal isn't showing)
+        if (!showingGarageModal && data.measurements && data.replace_skylights === null) {
+          const skylightCount = parseInt(data.measurements.skylights) || 0;
+          const garageSkylight = data.garage_measurements ? parseInt(data.garage_measurements.skylights) || 0 : 0;
+          
+          if (skylightCount > 0 || garageSkylight > 0) {
+            setShowSkylightModal(true);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching customer data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchPackages = async () => {
+    try {
+      const response = await fetch('/api/packages');
+      if (response.ok) {
+        const packages = await response.json();
+        setAllPackages(packages);
+      }
+    } catch (error) {
+      console.error('Error fetching packages:', error);
+    } finally {
+      setPackagesLoading(false);
+    }
+  };
+
+  const handleGarageChoice = async (includeGarage: boolean) => {
+    try {
+      const response = await fetch('/api/update-garage-inclusion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, include_garage: includeGarage }),
+      });
+
+      if (response.ok) {
+        setCustomerData(prev => prev ? { ...prev, include_garage: includeGarage } : null);
+        
+        // Check if we need to show skylight modal after garage modal
+        if (customerData?.measurements && customerData.replace_skylights === null) {
+          const skylightCount = parseInt(customerData.measurements.skylights) || 0;
+          const garageSkylight = customerData.garage_measurements ? parseInt(customerData.garage_measurements.skylights) || 0 : 0;
+          
+          if (skylightCount > 0 || garageSkylight > 0) {
+            setTimeout(() => setShowSkylightModal(true), 300);
+          }
+        }
+      } else {
+        alert('Failed to save your choice. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error saving garage choice:', error);
+      alert('An error occurred. Please try again.');
+    }
+  };
+
+  const handleSkylightChoice = async (replaceSkylights: boolean) => {
+    try {
+      const response = await fetch('/api/update-skylight-replacement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, replace_skylights: replaceSkylights }),
+      });
+
+      if (response.ok) {
+        setCustomerData(prev => prev ? { ...prev, replace_skylights: replaceSkylights } : null);
+      } else {
+        alert('Failed to save your choice. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error saving skylight choice:', error);
+      alert('An error occurred. Please try again.');
+    }
+  };
+
+  const handleDismissResolution = () => {
+    setDismissedResolution(true);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(`dismissedResolution_${token}`, 'true');
+    }
+  };
+
+  const canProceed = () => {
+    switch (currentStep) {
+      case 1: return selectedPriority !== null;
+      case 2: return selectedPackage !== null;
+      case 3: return selectedColor !== null;
+      default: return true;
+    }
+  };
+
+  const nextStep = () => {
+    if (canProceed() && currentStep < 4) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  if (loading || packagesLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-center text-gray-600">Loading quote builder...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!customerData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8 text-center">
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Quote Not Found</h2>
+          <p className="text-gray-600">Unable to load your quote information.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const total = calculateTotal(selectedPackage, customerData);
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      {/* Modals */}
+      <GarageInclusionModal
+        isOpen={showGarageModal}
+        onClose={() => setShowGarageModal(false)}
+        onConfirm={handleGarageChoice}
+      />
+      
+      <SkylightReplacementModal
+        isOpen={showSkylightModal}
+        onClose={() => setShowSkylightModal(false)}
+        onConfirm={handleSkylightChoice}
+      />
+      
+      <ReportIssueModal
+        isOpen={showReportIssue}
+        onClose={() => setShowReportIssue(false)}
+        token={token}
+        customerData={customerData}
+        onIssueReported={fetchCustomerData}
+      />
+      
+      {showAdminResponse && (
+        <AdminResponseModal
+          customerData={customerData}
+          onClose={() => setShowAdminResponse(false)}
+        />
+      )}
+      
+      {showInfoPopup && (
+        <MeasurementInfoModal
+          measurementType={showInfoPopup}
+          onClose={() => setShowInfoPopup(null)}
+        />
+      )}
+      
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <QuoteHeader 
+          customerData={customerData}
+          currentStep={currentStep}
+        />
+
+        {/* Status Banners */}
+        <StatusBanners
+          customerData={customerData}
+          onChangeGarage={() => setShowGarageModal(true)}
+          onChangeSkylight={() => setShowSkylightModal(true)}
+        />
+
+        {/* Measurements Display - Only on step 1 */}
+        {currentStep === 1 && (
+          <MeasurementDisplay
+            customerData={customerData}
+            dismissedResolution={dismissedResolution}
+            onDismissResolution={handleDismissResolution}
+            onShowAdminResponse={() => setShowAdminResponse(true)}
+            onReportIssue={() => setShowReportIssue(true)}
+            onShowInfo={setShowInfoPopup}
+          />
+        )}
+
+        {/* Main Content */}
+        <div className="bg-white rounded-lg shadow-md p-8 mb-6">
+          {currentStep === 1 && (
+            <PrioritySelectionStep
+              selectedPriority={selectedPriority}
+              onSelectPriority={setSelectedPriority}
+              onViewAll={() => {
+                setSelectedPriority({ id: 'view-all', title: 'View All Packages', icon: null, description: '', color: '' });
+                setCurrentStep(2);
+              }}
+            />
+          )}
+          
+          {currentStep === 2 && (
+            <PackageSelectionStep
+              selectedPriority={selectedPriority!}
+              selectedPackage={selectedPackage}
+              onSelectPackage={setSelectedPackage}
+              allPackages={allPackages}
+            />
+          )}
+          
+          {currentStep === 3 && selectedPackage && (
+            <ColorSelectionStep
+              selectedPackage={selectedPackage}
+              selectedColor={selectedColor}
+              onSelectColor={setSelectedColor}
+            />
+          )}
+          
+          {currentStep === 4 && selectedPriority && selectedPackage && selectedColor && (
+            <ReviewQuoteStep
+              customerData={customerData}
+              selectedPriority={selectedPriority}
+              selectedPackage={selectedPackage}
+              selectedColor={selectedColor}
+              total={total}
+            />
+          )}
+        </div>
+
+        {/* Navigation */}
+        {currentStep < 4 && (
+          <NavigationButtons
+            currentStep={currentStep}
+            canProceed={canProceed()}
+            onNext={nextStep}
+            onPrev={prevStep}
+          />
+        )}
+
+        {/* Change Quote Method */}
+        <div className="text-center">
+          <button 
+            onClick={() => window.history.back()}
+            className="text-gray-500 hover:text-gray-700 text-sm font-medium underline decoration-dotted transition-colors"
+          >
+            Change Quote Method
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

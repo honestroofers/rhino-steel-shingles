@@ -1,0 +1,49 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+export async function POST(request) {
+  try {
+    const { token, include_garage } = await request.json();
+
+    if (!token) {
+      return Response.json(
+        { error: 'Token is required' },
+        { status: 400 }
+      );
+    }
+
+    // Update the quote with the user's garage inclusion choice
+    const { data, error } = await supabase
+      .from('quotes')
+      .update({ 
+        include_garage,
+        garage_choice_made_at: new Date().toISOString()
+      })
+      .eq('token', token);
+
+    if (error) {
+      console.error('Error updating garage inclusion:', error);
+      return Response.json(
+        { error: 'Failed to update garage inclusion preference' },
+        { status: 500 }
+      );
+    }
+
+    return Response.json({ 
+      success: true, 
+      include_garage,
+      message: `Garage ${include_garage ? 'included' : 'excluded'} from quote` 
+    });
+
+  } catch (error) {
+    console.error('Error in update-garage-inclusion:', error);
+    return Response.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}

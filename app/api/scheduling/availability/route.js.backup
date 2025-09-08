@@ -1,0 +1,453 @@
+// app/api/scheduling/availability/route.js
+import { NextResponse } from 'next/server';
+import { addDays, format, parseISO, addMinutes, setHours, setMinutes, isAfter, isBefore, getDay, startOfDay, endOfDay } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { createClient } from '@supabase/supabase-js';
+import axios from 'axios';
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+export async function GET(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const dateFrom = searchParams.get('dateFrom') || format(new Date(), 'yyyy-MM-dd');
+    const dateTo = searchParams.get('dateTo') || format(addDays(new Date(), 14), 'yyyy-MM-dd');
+    const appointmentType = searchParams.get('type') || 'inspection'; // 'inspection' or 'consultation'
+    
+    console.log('Generating availability for:', appointmentType, 'from:', dateFrom, 'to:', dateTo);
+    
+    // Different schedules for different appointment types
+    const schedules = {
+      inspection: {
+        schedule: {
+          1: { start: '09:00', end: '19:00' }, // Monday 9am-7pm
+          2: { start: '09:00', end: '19:00' }, // Tuesday 9am-7pm
+          3: { start: '09:00', end: '19:00' }, // Wednesday 9am-7pm
+          4: { start: '09:00', end: '19:00' }, // Thursday 9am-7pm
+          5: { start: '09:00', end: '19:00' }, // Friday 9am-7pm
+          6: { start: '09:00', end: '13:00' }, // Saturday 9am-1pm
+          0: null  // Sunday - closed
+        },
+        duration: 60, // 60 minutes
+        slotInterval: 60, // Every hour
+        minimumNotice: 240, // 4 hours notice
+        bufferTime: 15 // 15 minutes between appointments
+      },
+      consultation: {
+        schedule: {
+          1: { start: '09:00', end: '19:00' }, // Monday 9am-7pm
+          2: { start: '09:00', end: '19:00' }, // Tuesday 9am-7pm
+          3: { start: '09:00', end: '19:00' }, // Wednesday 9am-7pm
+          4: { start: '09:00', end: '19:00' }, // Thursday 9am-7pm
+          5: { start: '09:00', end: '19:00' }, // Friday 9am-7pm
+          6: { start: '09:00', end: '13:00' }, // Saturday 9am-1pm
+          0: null  // Sunday - closed
+        },
+        duration: 60, // 60 minutes
+        slotInterval: 60, // Every hour
+        minimumNotice: 240, // 4 hours notice
+        bufferTime: 15 // 15 minutes between appointments
+      }
+    };
+    
+    const config = schedules[appointmentType] || schedules.inspection;
+    const { schedule, duration, slotInterval, minimumNotice, bufferTime } = config;
+    
+    // Define time variables
+    const now = new Date();
+    const minimumBookingTime = addMinutes(now, minimumNotice);
+    
+    console.log('Current time:', now.toISOString());
+    console.log('Minimum booking time:', minimumBookingTime.toISOString());
+    console.log('Buffer time:', bufferTime, 'minutes');
+    
+    // First, fetch ALL bookings (both local and Cal.com)
+    const busySlots = [];
+    
+    // Helper function to safely parse database timestamps
+    const parseDbTimestamp = (timestamp) => {
+      if (!timestamp) return null;
+      // If timestamp already includes timezone info or 'Z', use as is
+      // Otherwise, assume it's UTC and add 'Z'
+      const timeStr = timestamp.includes('Z') || timestamp.includes('+') || timestamp.includes('-') 
+        ? timestamp 
+        : timestamp + 'Z';
+      return new Date(timeStr);
+    };
+    
+    try {
+      // For inspections
+      if (appointmentType === 'inspection') {
+        const { data: localBookings, error } = await supabase
+          .from('inspection_bookings')
+          .select('scheduled_for, scheduled_end, status, cal_booking_uid')
+          .in('status', ['scheduled', 'pending', 'confirmed'])
+          .gte('scheduled_for', dateFrom)
+          .lte('scheduled_for', dateTo);
+
+        if (!error && localBookings) {
+          localBookings.forEach(booking => {
+            const start = parseDbTimestamp(booking.scheduled_for);
+            const end = parseDbTimestamp(booking.scheduled_end);
+            
+            if (start && end) {
+              busySlots.push({
+                start: start,
+                end: end,
+                status: booking.status,
+                source: 'local_inspection',
+                calUid: booking.cal_booking_uid
+              });
+            }
+          });
+          console.log(`Found ${localBookings.length} local inspection bookings`);
+        }
+      }
+      
+      // For consultations
+      if (appointmentType === 'consultation') {
+        const { data: consultationBookings, error } = await supabase
+          .from('consultation_bookings')
+          .select('scheduled_for, scheduled_end, status, cal_booking_uid')
+          .in('status', ['scheduled', 'pending', 'confirmed'])
+          .gte('scheduled_for', dateFrom)
+          .lte('scheduled_for', dateTo);
+
+        if (!error && consultationBookings) {
+          consultationBookings.forEach(booking => {
+            const start = parseDbTimestamp(booking.scheduled_for);
+            const end = parseDbTimestamp(booking.scheduled_end);
+            
+            if (start && end) {
+              busySlots.push({
+                start: start,
+                end: end,
+                status: booking.status,
+                source: 'local_consultation',
+                calUid: booking.cal_booking_uid
+              });
+            }
+          });
+          console.log(`Found ${consultationBookings.length} local consultation bookings`);
+        }
+      }
+      
+      // Also check the other appointment type to avoid conflicts
+      const otherType = appointmentType === 'inspection' ? 'consultation_bookings' : 'inspection_bookings';
+      const { data: otherBookings, error: otherError } = await supabase
+        .from(otherType)
+        .select('scheduled_for, scheduled_end, status')
+        .in('status', ['scheduled', 'pending', 'confirmed'])
+        .gte('scheduled_for', dateFrom)
+        .lte('scheduled_for', dateTo);
+
+      if (!otherError && otherBookings) {
+        otherBookings.forEach(booking => {
+          const start = parseDbTimestamp(booking.scheduled_for);
+          const end = parseDbTimestamp(booking.scheduled_end);
+          
+          if (start && end) {
+            busySlots.push({
+              start: start,
+              end: end,
+              status: booking.status,
+              source: `other_${otherType}`
+            });
+          }
+        });
+        console.log(`Found ${otherBookings.length} other type bookings that may conflict`);
+      }
+    } catch (error) {
+      console.error('Error fetching local bookings:', error);
+    }
+    
+    // Fetch Cal.com bookings - UPDATED LOGIC
+    try {
+      // Try both v1 and v2 APIs
+      const calApiKey = process.env.CAL_API_KEY;
+      
+      console.log('Fetching Cal.com bookings...');
+      
+      // First try v2 API
+      try {
+        const calV2Response = await axios.get('https://api.cal.com/v2/bookings', {
+          headers: {
+            'Authorization': `Bearer ${calApiKey}`,
+            'cal-api-version': '2024-08-13'
+          },
+          params: {
+            afterStart: dateFrom + 'T00:00:00Z',
+            beforeEnd: dateTo + 'T23:59:59Z',
+            status: 'accepted,pending,confirmed'
+          }
+        });
+        
+        if (calV2Response.data?.data) {
+          console.log(`Cal.com v2 API: Found ${calV2Response.data.data.length} bookings`);
+          
+          calV2Response.data.data.forEach(booking => {
+            const bookingStart = new Date(booking.startTime);
+            const bookingEnd = new Date(booking.endTime);
+            
+            busySlots.push({
+              start: bookingStart,
+              end: bookingEnd,
+              status: booking.status,
+              source: 'cal.com-v2',
+              calUid: booking.uid,
+              title: booking.title || 'Cal.com Booking'
+            });
+            
+            console.log(`Cal.com v2 booking: ${format(bookingStart, 'yyyy-MM-dd HH:mm')} - ${format(bookingEnd, 'HH:mm')} (${booking.status})`);
+          });
+        }
+      } catch (v2Error) {
+        console.log('Cal.com v2 API failed, trying v1...');
+        
+        // Try v1 API as fallback
+        const calV1Response = await axios.get('https://api.cal.com/v1/bookings', {
+          params: {
+            apiKey: calApiKey,
+            from: dateFrom,
+            to: dateTo
+          }
+        });
+        
+        if (calV1Response.data?.bookings) {
+          console.log(`Cal.com v1 API: Found ${calV1Response.data.bookings.length} bookings`);
+          
+          calV1Response.data.bookings.forEach(booking => {
+            // Only include accepted/confirmed bookings
+            if (['ACCEPTED', 'CONFIRMED', 'accepted', 'confirmed', 'pending'].includes(booking.status)) {
+              const bookingStart = new Date(booking.startTime);
+              const bookingEnd = new Date(booking.endTime);
+              
+              busySlots.push({
+                start: bookingStart,
+                end: bookingEnd,
+                status: booking.status,
+                source: 'cal.com-v1',
+                calUid: booking.uid,
+                title: booking.title || 'Cal.com Booking'
+              });
+              
+              console.log(`Cal.com v1 booking: ${format(bookingStart, 'yyyy-MM-dd HH:mm')} - ${format(bookingEnd, 'HH:mm')} (${booking.status})`);
+            }
+          });
+        }
+      }
+      
+      // Also try to fetch busy times from Cal.com availability endpoint
+      const busyTimesResponse = await axios.get(`https://api.cal.com/v1/availability/busy`, {
+        params: {
+          apiKey: calApiKey,
+          dateFrom: dateFrom,
+          dateTo: dateTo,
+          eventTypeId: process.env.CAL_EVENT_TYPE_ID // If you have a specific event type
+        }
+      });
+      
+      if (busyTimesResponse.data?.busy) {
+        console.log(`Cal.com busy times: Found ${busyTimesResponse.data.busy.length} busy periods`);
+        
+        busyTimesResponse.data.busy.forEach(busyTime => {
+          const busyStart = new Date(busyTime.start);
+          const busyEnd = new Date(busyTime.end);
+          
+          // Check if this busy time is already in our list
+          const alreadyExists = busySlots.some(slot => 
+            slot.start.getTime() === busyStart.getTime() && 
+            slot.end.getTime() === busyEnd.getTime()
+          );
+          
+          if (!alreadyExists) {
+            busySlots.push({
+              start: busyStart,
+              end: busyEnd,
+              status: 'busy',
+              source: 'cal.com-busy',
+              title: busyTime.title || 'Busy'
+            });
+            
+            console.log(`Cal.com busy time: ${format(busyStart, 'yyyy-MM-dd HH:mm')} - ${format(busyEnd, 'HH:mm')}`);
+          }
+        });
+      }
+      
+    } catch (calError) {
+      console.error('Error fetching Cal.com bookings:', calError.message);
+      console.error('Cal.com error details:', calError.response?.data);
+      // Continue with local data only if Cal.com fails
+    }
+    
+    console.log(`\nTotal busy slots found: ${busySlots.length}`);
+    
+    // Sort busy slots by start time for easier debugging
+    busySlots.sort((a, b) => a.start.getTime() - b.start.getTime());
+    
+    // Log all busy slots for debugging
+    console.log('\nAll busy slots:');
+    busySlots.forEach((slot, index) => {
+      console.log(`${index + 1}. ${format(slot.start, 'yyyy-MM-dd HH:mm')} - ${format(slot.end, 'HH:mm')} | ${slot.source} | ${slot.title || 'No title'}`);
+    });
+    
+    // DEBUG ENDPOINT - Check if debug mode is requested
+    if (searchParams.get('debug') === 'true') {
+      const debugDate = searchParams.get('debugDate');
+      
+      // If no specific date provided, return all busy slots
+      const debugSlots = debugDate 
+        ? busySlots.filter(slot => format(slot.start, 'yyyy-MM-dd') === debugDate)
+        : busySlots;
+      
+      // Check for duplicates
+      const slotsByTime = {};
+      busySlots.forEach(slot => {
+        const key = `${slot.start.toISOString()}-${slot.end.toISOString()}`;
+        if (!slotsByTime[key]) slotsByTime[key] = [];
+        slotsByTime[key].push(slot);
+      });
+      
+      const duplicates = Object.entries(slotsByTime)
+        .filter(([_, slots]) => slots.length > 1)
+        .map(([time, slots]) => ({
+          timeKey: time,
+          count: slots.length,
+          sources: slots.map(s => s.source),
+          slots: slots.map(slot => ({
+            start: format(slot.start, 'yyyy-MM-dd HH:mm'),
+            end: format(slot.end, 'yyyy-MM-dd HH:mm'),
+            source: slot.source,
+            calUid: slot.calUid
+          }))
+        }));
+      
+      return NextResponse.json({
+        debug: true,
+        date: debugDate || 'all dates',
+        totalBusySlots: debugSlots.length,
+        duplicateCount: duplicates.length,
+        duplicates: duplicates,
+        busySlots: debugSlots.map(slot => ({
+          start: format(slot.start, 'yyyy-MM-dd HH:mm'),
+          end: format(slot.end, 'yyyy-MM-dd HH:mm'),
+          duration: (slot.end - slot.start) / (1000 * 60), // minutes
+          source: slot.source,
+          calUid: slot.calUid,
+          status: slot.status,
+          title: slot.title,
+          // Show what slots this blocks with buffer
+          blocksFrom: format(addMinutes(slot.start, -bufferTime), 'HH:mm'),
+          blocksUntil: format(addMinutes(slot.end, bufferTime), 'HH:mm')
+        })),
+        config: {
+          appointmentType,
+          bufferTime,
+          duration,
+          minimumNotice
+        }
+      });
+    }
+    
+    // Generate available slots
+    const availableSlots = {};
+    
+    let currentDate = parseISO(dateFrom);
+    const endDate = parseISO(dateTo);
+    
+    while (currentDate <= endDate) {
+      const dayOfWeek = getDay(currentDate);
+      const dateKey = format(currentDate, 'yyyy-MM-dd');
+      const daySchedule = schedule[dayOfWeek];
+      
+      if (daySchedule) {
+        const daySlots = [];
+        const [startHour, startMinute] = daySchedule.start.split(':').map(Number);
+        const [endHour, endMinute] = daySchedule.end.split(':').map(Number);
+        
+        let slotStart = setMinutes(setHours(currentDate, startHour), startMinute);
+        const dayEnd = setMinutes(setHours(currentDate, endHour), endMinute);
+        
+        while (addMinutes(slotStart, duration) <= dayEnd) {
+          const slotEnd = addMinutes(slotStart, duration);
+          
+          // Check if slot is in the future and respects minimum booking notice
+          if (isAfter(slotStart, minimumBookingTime)) {
+            // Check if this slot conflicts with any busy time
+            let hasConflict = false;
+            let conflictReason = '';
+            
+            for (const busy of busySlots) {
+              // Add buffer time to busy slots
+              const busyStartWithBuffer = addMinutes(busy.start, -bufferTime);
+              const busyEndWithBuffer = addMinutes(busy.end, bufferTime);
+              
+              // Check if the potential slot overlaps with the buffered busy time
+              if (slotStart < busyEndWithBuffer && slotEnd > busyStartWithBuffer) {
+                hasConflict = true;
+                conflictReason = `Conflicts with ${busy.source} booking at ${format(busy.start, 'HH:mm')}`;
+                break;
+              }
+            }
+            
+            if (!hasConflict) {
+              daySlots.push({
+                time: format(slotStart, 'h:mm a'),
+                datetime: slotStart.toISOString(),
+                available: true
+              });
+            } else {
+              console.log(`Slot ${format(slotStart, 'HH:mm')} on ${dateKey}: ${conflictReason}`);
+            }
+          }
+          
+          slotStart = addMinutes(slotStart, slotInterval);
+        }
+        
+        if (daySlots.length > 0) {
+          availableSlots[dateKey] = daySlots;
+          console.log(`${dateKey}: ${daySlots.length} available slots`);
+        } else {
+          console.log(`${dateKey}: No available slots`);
+        }
+      }
+      
+      currentDate = addDays(currentDate, 1);
+    }
+    
+    // Final summary
+    const totalAvailable = Object.values(availableSlots).reduce((sum, slots) => sum + slots.length, 0);
+    console.log(`\nFinal summary: ${totalAvailable} total available slots across ${Object.keys(availableSlots).length} days`);
+    
+    return NextResponse.json({
+      availableSlots,
+      appointmentType,
+      eventType: {
+        duration,
+        bufferTime,
+        minimumNotice
+      },
+      debug: {
+        totalBusySlots: busySlots.length,
+        totalAvailableSlots: totalAvailable,
+        datesWithAvailability: Object.keys(availableSlots).length,
+        busySlots: busySlots.map(slot => ({
+          date: format(slot.start, 'yyyy-MM-dd'),
+          time: format(slot.start, 'HH:mm') + ' - ' + format(slot.end, 'HH:mm'),
+          source: slot.source,
+          title: slot.title
+        }))
+      }
+    });
+    
+  } catch (error) {
+    console.error('Error generating availability:', error);
+    return NextResponse.json(
+      { error: 'Failed to generate availability', details: error.message },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,1410 @@
+'use client'
+import React, { useState, useEffect } from 'react'
+import { ArrowLeft, Save, Phone, Mail, MapPin, Calendar, Home, Clock, AlertCircle, CheckCircle, Edit, AlertTriangle, X, ChevronDown, ChevronUp, Copy } from 'lucide-react'
+
+// Collapsible Section Component
+const CollapsibleSection = ({ 
+  title, 
+  children, 
+  defaultOpen = true,
+  className = ""
+}: {
+  title: string
+  children: React.ReactNode
+  defaultOpen?: boolean
+  className?: string
+}) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen)
+
+  return (
+    <div className={`bg-white rounded-lg shadow-md ${className}`}>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+      >
+        <h2 className="text-xl font-bold text-gray-900">{title}</h2>
+        {isOpen ? (
+          <ChevronUp className="w-5 h-5 text-gray-500" />
+        ) : (
+          <ChevronDown className="w-5 h-5 text-gray-500" />
+        )}
+      </button>
+      {isOpen && (
+        <div className="px-6 pb-6 border-t">
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Move this component outside to prevent re-creation
+const ResolveModal = ({ 
+  isOpen, 
+  customer, 
+  onClose, 
+  resolveResponse, 
+  setResolveResponse, 
+  resolvingIssue, 
+  onResolve 
+}: {
+  isOpen: boolean
+  customer: any
+  onClose: () => void
+  resolveResponse: string
+  setResolveResponse: (value: string) => void
+  resolvingIssue: boolean
+  onResolve: () => void
+}) => {
+  if (!isOpen || !customer) return null
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-900">Resolve Measurement Issue</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <div className="mb-4">
+          <div className="text-sm text-gray-600 mb-2">
+            <strong>Customer:</strong> {customer.first_name} {customer.last_name}
+          </div>
+          <div className="text-sm text-gray-600 mb-3">
+            <strong>Customer reported:</strong> "{customer.measurement_issue_description}"
+          </div>
+        </div>
+        
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Your response to the customer:
+          </label>
+          <textarea
+            value={resolveResponse}
+            onChange={(e) => setResolveResponse(e.target.value)}
+            placeholder="Explain what was corrected or clarified about the measurements..."
+            className="w-full h-32 p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            required
+            autoFocus
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            This response will be visible to the customer in their quote builder.
+          </p>
+        </div>
+        
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onResolve}
+            disabled={resolvingIssue || !resolveResponse.trim()}
+            className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+          >
+            {resolvingIssue ? 'Resolving...' : 'Resolve Issue'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Enhanced Roof Report Section Component
+const RoofReportSection = ({ 
+  customer, 
+  selectedFile, 
+  setSelectedFile, 
+  uploadingReport, 
+  uploadRoofReport, 
+  handleFileSelect, 
+  deleteRoofReport, 
+  formatTime 
+}: {
+  customer: any
+  selectedFile: File | null
+  setSelectedFile: (file: File | null) => void
+  uploadingReport: boolean
+  uploadRoofReport: () => void
+  handleFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void
+  deleteRoofReport: () => void
+  formatTime: (dateString: string) => string
+}) => (
+  <div className="space-y-4 pt-4">
+    {/* Current Report Status */}
+    <div className="bg-gray-50 rounded-lg p-4">
+      <h3 className="text-sm font-medium text-gray-700 mb-2">Current Report Status</h3>
+      {customer.roof_report_url ? (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <CheckCircle className="w-5 h-5 text-green-600 mr-2" />
+            <div>
+              <span className="text-sm text-green-700">Report uploaded and available to customer</span>
+              {customer.roof_report_uploaded_at && (
+                <div className="text-xs text-gray-500">
+                  Uploaded: {formatTime(customer.roof_report_uploaded_at)}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <a 
+              href={customer.roof_report_url} 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-blue-600 hover:text-blue-700 text-sm font-medium px-3 py-1 border border-blue-300 rounded hover:bg-blue-50 transition-colors"
+            >
+              View Report
+            </a>
+            <button
+              onClick={deleteRoofReport}
+              className="text-red-600 hover:text-red-700 text-sm font-medium px-3 py-1 border border-red-300 rounded hover:bg-red-50 transition-colors"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center">
+          <AlertCircle className="w-5 h-5 text-gray-400 mr-2" />
+          <span className="text-sm text-gray-600">No report uploaded yet</span>
+        </div>
+      )}
+    </div>
+
+    {/* Upload New Report */}
+    <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 hover:border-gray-400 transition-colors">
+      <div className="text-center">
+        <div className="mx-auto w-12 h-12 text-gray-400 mb-4">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 48 48">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" />
+          </svg>
+        </div>
+        
+        <div className="text-sm text-gray-600 mb-4">
+          {selectedFile ? (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+              <p className="font-medium text-gray-900">{selectedFile.name}</p>
+              <p className="text-xs text-gray-500">
+                {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+              </p>
+            </div>
+          ) : (
+            <div>
+              <p className="font-medium">
+                {customer.roof_report_url ? 'Upload a new roof report' : 'Upload roof report'}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">PDF files only, maximum 10MB</p>
+            </div>
+          )}
+        </div>
+        
+        <div className="flex items-center justify-center gap-3">
+          <label className="cursor-pointer bg-white border border-gray-300 rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors focus-within:ring-2 focus-within:ring-blue-500">
+            <input
+              type="file"
+              accept=".pdf"
+              onChange={handleFileSelect}
+              className="hidden"
+              disabled={uploadingReport}
+            />
+            {selectedFile ? 'Choose Different File' : 'Choose File'}
+          </label>
+          
+          {selectedFile && (
+            <button
+              onClick={uploadRoofReport}
+              disabled={uploadingReport}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center"
+            >
+              {uploadingReport ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Uploading...
+                </>
+              ) : (
+                'Upload Report'
+              )}
+            </button>
+          )}
+          
+          {selectedFile && !uploadingReport && (
+            <button
+              onClick={() => {
+                setSelectedFile(null)
+                const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+                if (fileInput) fileInput.value = ''
+              }}
+              className="text-gray-500 hover:text-gray-700 text-sm px-2 py-1"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+
+    {/* Help text */}
+    {customer.roof_report_url ? (
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <div className="text-sm text-blue-800">
+          <strong>Note:</strong> Uploading a new report will replace the existing one. 
+          The customer will see the new report when they click "View Full Report" in their quote builder.
+        </div>
+      </div>
+    ) : (
+      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+        <div className="text-sm text-gray-700">
+          <strong>Tip:</strong> Upload a roof report PDF that the customer can view and download. 
+          This helps provide transparency and builds trust in your measurement process.
+        </div>
+      </div>
+    )}
+  </div>
+)
+
+export default function CustomerProfile({ params }: { params: { token: string } }) {
+  const token = params?.token
+  const [customer, setCustomer] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [savingGarage, setSavingGarage] = useState(false)
+  const [resolvingIssue, setResolvingIssue] = useState(false)
+  const [showResolveModal, setShowResolveModal] = useState(false)
+  const [resolveResponse, setResolveResponse] = useState('')
+  const [uploadingReport, setUploadingReport] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [copiedToken, setCopiedToken] = useState(false)
+  
+  // Initialize measurements with all empty strings (which will display as 0 in number inputs)
+  const [measurements, setMeasurements] = useState({
+    total_square: '',
+    roof_area_3_to_7: '',
+    roof_area_8_to_9: '',
+    roof_area_10_plus: '',
+    waste_factor: '',
+    eaves: '',
+    rakes: '',
+    ridges: '',
+    hips: '',
+    valleys: '',
+    step: '',
+    wall: '',
+    chimneys: '',
+    pipe_boots: '',
+    new_box_vents: '',
+    box_vents_to_eliminate: '',
+    skylights: '',
+    notes: ''
+  })
+
+  // Initialize garage measurements
+  const [garageMeasurements, setGarageMeasurements] = useState({
+    total_square: '',
+    roof_area_3_to_7: '',
+    roof_area_8_to_9: '',
+    roof_area_10_plus: '',
+    waste_factor: '',
+    eaves: '',
+    rakes: '',
+    ridges: '',
+    hips: '',
+    valleys: '',
+    step: '',
+    wall: '',
+    chimneys: '',
+    pipe_boots: '',
+    new_box_vents: '',
+    box_vents_to_eliminate: '',
+    skylights: '',
+    notes: ''
+  })
+
+  useEffect(() => {
+    if (token) {
+      fetchCustomerData()
+    }
+  }, [token])
+
+  const fetchCustomerData = async () => {
+    try {
+      const response = await fetch(`/api/status/${token}`)
+      if (response.ok) {
+        const data = await response.json()
+        setCustomer(data)
+        
+        // If measurements exist, populate the form
+        if (data.measurements) {
+          setMeasurements(data.measurements)
+        }
+
+        // If garage measurements exist, populate the form
+        if (data.garage_measurements) {
+          setGarageMeasurements(data.garage_measurements)
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching customer data:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleMeasurementChange = (field: string, value: string) => {
+    setMeasurements(prev => ({
+      ...prev,
+      [field]: value
+    }))
+  }
+
+  const handleGarageMeasurementChange = (field: string, value: string) => {
+    setGarageMeasurements(prev => ({
+      ...prev,
+      [field]: value
+    }))
+  }
+
+  const saveMeasurements = async () => {
+    setSaving(true)
+    
+    try {
+      const response = await fetch('/api/admin/save-measurements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          measurements
+        })
+      })
+      
+      if (response.ok) {
+        alert('✅ Roof measurements saved successfully!')
+        fetchCustomerData() // Refresh data
+      } else {
+        alert('❌ Failed to save roof measurements')
+      }
+    } catch (error) {
+      console.error('Error saving measurements:', error)
+      alert('❌ Error occurred while saving')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveGarageMeasurements = async () => {
+    setSavingGarage(true)
+    
+    try {
+      const response = await fetch('/api/admin/save-garage-measurements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          garage_measurements: garageMeasurements
+        })
+      })
+      
+      if (response.ok) {
+        alert('✅ Garage measurements saved successfully!')
+        fetchCustomerData() // Refresh data
+      } else {
+        alert('❌ Failed to save garage measurements')
+      }
+    } catch (error) {
+      console.error('Error saving garage measurements:', error)
+      alert('❌ Error occurred while saving')
+    } finally {
+      setSavingGarage(false)
+    }
+  }
+
+  const markAsReady = async () => {
+    try {
+      const response = await fetch('/api/mark-ready', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      })
+      
+      if (response.ok) {
+        alert(`✅ ${customer.first_name}'s quote marked as ready and SMS sent!`)
+        fetchCustomerData() // Refresh data
+      } else {
+        alert('❌ Failed to mark quote as ready')
+      }
+    } catch (error) {
+      console.error('Error marking as ready:', error)
+      alert('❌ Error occurred')
+    }
+  }
+
+  const uploadRoofReport = async () => {
+    if (!selectedFile) {
+      alert('Please select a PDF file first')
+      return
+    }
+
+    if (selectedFile.type !== 'application/pdf') {
+      alert('Please select a PDF file')
+      return
+    }
+
+    if (selectedFile.size > 10 * 1024 * 1024) { // 10MB limit
+      alert('File size must be less than 10MB')
+      return
+    }
+
+    setUploadingReport(true)
+    
+    try {
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+      formData.append('token', token)
+      formData.append('customer_name', `${customer.first_name}_${customer.last_name}`)
+
+      const response = await fetch('/api/admin/upload-roof-report', {
+        method: 'POST',
+        body: formData
+      })
+      
+      const result = await response.json()
+      
+      if (response.ok && result.success) {
+        alert('✅ Roof report uploaded successfully!')
+        setSelectedFile(null)
+        // Clear the file input
+        const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+        if (fileInput) fileInput.value = ''
+        fetchCustomerData() // Refresh data to show the new report
+      } else {
+        alert(`❌ Failed to upload report: ${result.error || 'Unknown error'}`)
+      }
+    } catch (error) {
+      console.error('Error uploading report:', error)
+      alert('❌ Error occurred while uploading')
+    } finally {
+      setUploadingReport(false)
+    }
+  }
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    
+    if (!file) {
+      setSelectedFile(null)
+      return
+    }
+
+    // Validate file type
+    if (file.type !== 'application/pdf') {
+      alert('Please select a PDF file')
+      e.target.value = '' // Clear the input
+      setSelectedFile(null)
+      return
+    }
+    
+    // Validate file size (10MB limit)
+    if (file.size > 10 * 1024 * 1024) {
+      alert('File size must be less than 10MB')
+      e.target.value = '' // Clear the input
+      setSelectedFile(null)
+      return
+    }
+    
+    setSelectedFile(file)
+  }
+
+  const deleteRoofReport = async () => {
+    if (!customer.roof_report_url) {
+      alert('No report to delete')
+      return
+    }
+
+    if (!confirm('Are you sure you want to delete the current roof report? This action cannot be undone.')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/upload-roof-report?token=${token}`, {
+        method: 'DELETE'
+      })
+      
+      const result = await response.json()
+      
+      if (response.ok && result.success) {
+        alert('✅ Roof report deleted successfully!')
+        fetchCustomerData() // Refresh data
+      } else {
+        alert(`❌ Failed to delete report: ${result.error || 'Unknown error'}`)
+      }
+    } catch (error) {
+      console.error('Error deleting report:', error)
+      alert('❌ Error occurred while deleting')
+    }
+  }
+
+  const resolveIssue = async () => {
+    setResolvingIssue(true)
+    
+    try {
+      const response = await fetch('/api/resolve-measurement-issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          token,
+          admin_response: resolveResponse
+        })
+      })
+      
+      if (response.ok) {
+        alert('✅ Measurement issue resolved with response!')
+        setShowResolveModal(false)
+        setResolveResponse('')
+        fetchCustomerData() // Refresh data
+      } else {
+        alert('❌ Failed to resolve issue')
+      }
+    } catch (error) {
+      console.error('Error resolving issue:', error)
+      alert('❌ Error occurred')
+    } finally {
+      setResolvingIssue(false)
+    }
+  }
+
+  const formatTime = (dateString: string) => {
+    const date = new Date(dateString)
+    return date.toLocaleDateString() + ' at ' + date.toLocaleTimeString()
+  }
+
+  const copyTokenToClipboard = () => {
+    navigator.clipboard.writeText(customer.token)
+    setCopiedToken(true)
+    setTimeout(() => setCopiedToken(false), 2000)
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-center text-gray-600">Loading customer profile...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!customer) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-md p-8 text-center">
+          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Customer Not Found</h2>
+          <p className="text-gray-600">The customer profile could not be loaded.</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Back Button */}
+        <button 
+          onClick={() => window.history.back()}
+          className="flex items-center text-blue-600 hover:text-blue-700 mb-4"
+        >
+          <ArrowLeft className="w-5 h-5 mr-2" />
+          Back to Dashboard
+        </button>
+
+        {/* Enhanced Header */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+            {/* Left side - Name and Status */}
+            <div className="flex-1">
+              <div className="flex items-start gap-3">
+                {customer.has_measurement_issue && (
+                  <AlertTriangle className="w-6 h-6 text-red-500 mt-1" />
+                )}
+                <div>
+                  <h1 className="text-3xl font-bold text-gray-900">
+                    {customer.first_name} {customer.last_name}
+                  </h1>
+                  <div className="flex items-center gap-4 mt-2">
+                    {customer.measurements_ready ? (
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
+                        <CheckCircle className="w-4 h-4 mr-1" />
+                        Ready for Quote
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
+                        <Clock className="w-4 h-4 mr-1" />
+                        Pending Measurements
+                      </span>
+                    )}
+                    <span className="text-sm text-gray-500">
+                      Submitted {formatTime(customer.created_at)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Contact Information */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                <div className="flex items-center gap-3">
+                  <Phone className="w-5 h-5 text-gray-400" />
+                  <div>
+                    <div className="text-xs text-gray-500">Phone</div>
+                    <a href={`tel:${customer.phone}`} className="font-medium text-blue-600 hover:text-blue-700">
+                      {customer.phone}
+                    </a>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <Mail className="w-5 h-5 text-gray-400" />
+                  <div>
+                    <div className="text-xs text-gray-500">Email</div>
+                    <a href={`mailto:${customer.email}`} className="font-medium text-blue-600 hover:text-blue-700">
+                      {customer.email}
+                    </a>
+                  </div>
+                </div>
+                
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-5 h-5 text-gray-400 mt-0.5" />
+                  <div>
+                    <div className="text-xs text-gray-500">Property Address</div>
+                    <div className="font-medium">
+                      {customer.street}<br />
+                      {customer.city}, {customer.state} {customer.zip}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <Home className="w-5 h-5 text-gray-400 mt-0.5" />
+                  <div>
+                    <div className="text-xs text-gray-500">Roof Type</div>
+                    <div className="font-medium capitalize">{customer.roof_type || 'Not specified'}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right side - Project Details */}
+            <div className="lg:w-80 space-y-4">
+              {/* Token */}
+              <div className="bg-gray-50 rounded-lg p-4">
+                <div className="text-sm text-gray-500 mb-1">Quote Token</div>
+                <div className="flex items-center gap-2">
+                  <code className="font-mono text-sm bg-white px-2 py-1 rounded border flex-1">
+                    {customer.token}
+                  </code>
+                  <button
+                    onClick={copyTokenToClipboard}
+                    className="p-1 text-gray-500 hover:text-gray-700 transition-colors"
+                    title="Copy token"
+                  >
+                    {copiedToken ? (
+                      <CheckCircle className="w-4 h-4 text-green-600" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Mark as Ready Button */}
+              {!customer.measurements_ready && (
+                <button
+                  onClick={markAsReady}
+                  className="w-full flex items-center justify-center px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
+                >
+                  <CheckCircle className="w-5 h-5 mr-2" />
+                  Measurements Ready
+                </button>
+              )}
+
+              {/* Timeline and Issues */}
+              {customer.urgency && (
+                <div className="flex items-center gap-3">
+                  <Clock className="w-5 h-5 text-gray-400" />
+                  <div>
+                    <div className="text-xs text-gray-500">Timeline</div>
+                    <div className="font-medium">{customer.urgency}</div>
+                  </div>
+                </div>
+              )}
+              
+              {customer.current_issues && (
+                <div className="bg-yellow-50 rounded-lg p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-medium text-yellow-800 mb-1">Current Issues</div>
+                      <div className="text-sm text-yellow-700">{customer.current_issues}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Measurement Issue Alert */}
+        {customer.has_measurement_issue && (
+          <div className="mb-6">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+              <div className="flex items-start justify-between">
+                <div className="flex items-start">
+                  <AlertTriangle className="w-6 h-6 text-red-500 mr-3 mt-0.5" />
+                  <div>
+                    <h3 className="text-lg font-bold text-red-900 mb-2">
+                      Customer Reported Measurement Issue
+                    </h3>
+                    <div className="text-sm text-red-700 mb-2">
+                      <strong>Reported:</strong> {formatTime(customer.measurement_issue_reported_at)}
+                    </div>
+                    <div className="bg-white p-4 rounded-lg border border-red-200">
+                      <div className="text-sm font-medium text-gray-700 mb-2">Customer's Report:</div>
+                      <div className="text-gray-900 leading-relaxed">
+                        "{customer.measurement_issue_description}"
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowResolveModal(true)}
+                  className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors ml-4"
+                >
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  Resolve with Response
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Roof Report Management - Collapsible */}
+        <CollapsibleSection title="Roof Report Management" defaultOpen={false} className="mb-6">
+          <RoofReportSection 
+            customer={customer}
+            selectedFile={selectedFile}
+            setSelectedFile={setSelectedFile}
+            uploadingReport={uploadingReport}
+            uploadRoofReport={uploadRoofReport}
+            handleFileSelect={handleFileSelect}
+            deleteRoofReport={deleteRoofReport}
+            formatTime={formatTime}
+          />
+        </CollapsibleSection>
+
+        {/* Roof Measurements - Collapsible */}
+        <CollapsibleSection title="Roof Measurements" defaultOpen={false} className="mb-6">
+          <div className="pt-4">
+            <div className="flex items-center justify-between mb-6">
+              <p className="text-gray-600">Enter or update roof measurements for this customer</p>
+              <div className="flex gap-3">
+                <button
+                  onClick={saveMeasurements}
+                  disabled={saving}
+                  className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saving ? 'Saving...' : 'Save Roof Measurements'}
+                </button>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Total Square *
+                </label>
+                <input
+                  type="number"
+                  value={measurements.total_square}
+                  onChange={(e) => handleMeasurementChange('total_square', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter total square"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many total square needs to be installed?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Roof Area 3/12 to 7/12
+                </label>
+                <input
+                  type="number"
+                  value={measurements.roof_area_3_to_7}
+                  onChange={(e) => handleMeasurementChange('roof_area_3_to_7', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter area"
+                />
+                <p className="text-xs text-gray-500 mt-1">Area of all pitches 3/12 to 7/12</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Roof Area 8/12 to 9/12
+                </label>
+                <input
+                  type="number"
+                  value={measurements.roof_area_8_to_9}
+                  onChange={(e) => handleMeasurementChange('roof_area_8_to_9', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter area"
+                />
+                <p className="text-xs text-gray-500 mt-1">Area of all pitches 8/12 to 9/12</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Roof Area 10/12+
+                </label>
+                <input
+                  type="number"
+                  value={measurements.roof_area_10_plus}
+                  onChange={(e) => handleMeasurementChange('roof_area_10_plus', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter area"
+                />
+                <p className="text-xs text-gray-500 mt-1">Area of all pitches over 10/12</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Waste Factor (%)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.waste_factor}
+                  onChange={(e) => handleMeasurementChange('waste_factor', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="e.g., 12"
+                />
+                <p className="text-xs text-gray-500 mt-1">What waste percentage will be used? (e.g., 12% = 12)</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Eaves (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.eaves}
+                  onChange={(e) => handleMeasurementChange('eaves', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of eaves does the roof have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Rakes (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.rakes}
+                  onChange={(e) => handleMeasurementChange('rakes', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of rakes does the roof have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Ridges (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.ridges}
+                  onChange={(e) => handleMeasurementChange('ridges', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of ridge does the roof have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Hips (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.hips}
+                  onChange={(e) => handleMeasurementChange('hips', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of hips does the roof have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Valleys (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.valleys}
+                  onChange={(e) => handleMeasurementChange('valleys', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of valley does the roof have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Step (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.step}
+                  onChange={(e) => handleMeasurementChange('step', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of sloped roof connect to a side wall?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Wall (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={measurements.wall}
+                  onChange={(e) => handleMeasurementChange('wall', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">Linear feet of wall along roof requiring continuous flashing</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Chimneys
+                </label>
+                <input
+                  type="number"
+                  value={measurements.chimneys}
+                  onChange={(e) => handleMeasurementChange('chimneys', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of masonry chimneys that need flashing</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Pipe Boots
+                </label>
+                <input
+                  type="number"
+                  value={measurements.pipe_boots}
+                  onChange={(e) => handleMeasurementChange('pipe_boots', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many pipe boots are needed?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  New Box Vents
+                </label>
+                <input
+                  type="number"
+                  value={measurements.new_box_vents}
+                  onChange={(e) => handleMeasurementChange('new_box_vents', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of attic box vents we need to install</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Box Vents to Eliminate
+                </label>
+                <input
+                  type="number"
+                  value={measurements.box_vents_to_eliminate}
+                  onChange={(e) => handleMeasurementChange('box_vents_to_eliminate', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of attic box vents we need to eliminate</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Skylights
+                </label>
+                <input
+                  type="number"
+                  value={measurements.skylights}
+                  onChange={(e) => handleMeasurementChange('skylights', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of skylights we need to replace</p>
+              </div>
+            </div>
+            
+            <div className="mt-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Notes
+              </label>
+              <textarea
+                value={measurements.notes}
+                onChange={(e) => handleMeasurementChange('notes', e.target.value)}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Additional notes about the roof condition, access, or special requirements..."
+              />
+            </div>
+          </div>
+        </CollapsibleSection>
+
+        {/* Garage Measurements - Collapsible */}
+        <CollapsibleSection title="Garage Measurements" defaultOpen={false} className="mb-6">
+          <div className="pt-4">
+            <div className="flex items-center justify-between mb-6">
+              <p className="text-gray-600">Enter or update garage measurements for this customer</p>
+              <button
+                onClick={saveGarageMeasurements}
+                disabled={savingGarage}
+                className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                {savingGarage ? 'Saving...' : 'Save Garage Measurements'}
+              </button>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Total Square *
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.total_square}
+                  onChange={(e) => handleGarageMeasurementChange('total_square', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter total square"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many total square needs to be installed?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Roof Area 3/12 to 7/12
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.roof_area_3_to_7}
+                  onChange={(e) => handleGarageMeasurementChange('roof_area_3_to_7', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter area"
+                />
+                <p className="text-xs text-gray-500 mt-1">Area of all pitches 3/12 to 7/12</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Roof Area 8/12 to 9/12
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.roof_area_8_to_9}
+                  onChange={(e) => handleGarageMeasurementChange('roof_area_8_to_9', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter area"
+                />
+                <p className="text-xs text-gray-500 mt-1">Area of all pitches 8/12 to 9/12</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Roof Area 10/12+
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.roof_area_10_plus}
+                  onChange={(e) => handleGarageMeasurementChange('roof_area_10_plus', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter area"
+                />
+                <p className="text-xs text-gray-500 mt-1">Area of all pitches over 10/12</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Waste Factor (%)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.waste_factor}
+                  onChange={(e) => handleGarageMeasurementChange('waste_factor', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="e.g., 12"
+                />
+                <p className="text-xs text-gray-500 mt-1">What waste percentage will be used? (e.g., 12% = 12)</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Eaves (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.eaves}
+                  onChange={(e) => handleGarageMeasurementChange('eaves', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of eaves does the garage have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Rakes (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.rakes}
+                  onChange={(e) => handleGarageMeasurementChange('rakes', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of rakes does the garage have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Ridges (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.ridges}
+                  onChange={(e) => handleGarageMeasurementChange('ridges', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of ridge does the garage have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Hips (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.hips}
+                  onChange={(e) => handleGarageMeasurementChange('hips', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of hips does the garage have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Valleys (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.valleys}
+                  onChange={(e) => handleGarageMeasurementChange('valleys', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of valley does the garage have?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Step (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.step}
+                  onChange={(e) => handleGarageMeasurementChange('step', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many linear feet of sloped roof connect to a side wall?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Wall (linear ft)
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.wall}
+                  onChange={(e) => handleGarageMeasurementChange('wall', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter linear feet"
+                />
+                <p className="text-xs text-gray-500 mt-1">Linear feet of wall along roof requiring continuous flashing</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Chimneys
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.chimneys}
+                  onChange={(e) => handleGarageMeasurementChange('chimneys', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of masonry chimneys that need flashing</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Pipe Boots
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.pipe_boots}
+                  onChange={(e) => handleGarageMeasurementChange('pipe_boots', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">How many pipe boots are needed?</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  New Box Vents
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.new_box_vents}
+                  onChange={(e) => handleGarageMeasurementChange('new_box_vents', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of attic box vents we need to install</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Box Vents to Eliminate
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.box_vents_to_eliminate}
+                  onChange={(e) => handleGarageMeasurementChange('box_vents_to_eliminate', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of attic box vents we need to eliminate</p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Skylights
+                </label>
+                <input
+                  type="number"
+                  value={garageMeasurements.skylights}
+                  onChange={(e) => handleGarageMeasurementChange('skylights', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter count"
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of skylights we need to replace</p>
+              </div>
+            </div>
+            
+            <div className="mt-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Notes
+              </label>
+              <textarea
+                value={garageMeasurements.notes}
+                onChange={(e) => handleGarageMeasurementChange('notes', e.target.value)}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Additional notes about the garage roof condition, access, or special requirements..."
+              />
+            </div>
+          </div>
+        </CollapsibleSection>
+
+        {/* Resolved Issue History - Moved to bottom */}
+        {!customer.has_measurement_issue && customer.measurement_issue_admin_response && (
+          <div className="mt-6">
+            <div className="bg-green-50 border border-green-200 rounded-lg p-6">
+              <div className="flex items-start">
+                <CheckCircle className="w-6 h-6 text-green-600 mr-3 mt-0.5" />
+                <div className="flex-1">
+                  <h3 className="text-lg font-bold text-green-900 mb-2">
+                    Measurement Issue Resolved
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div className="text-sm text-green-700">
+                      <strong>Reported:</strong> {formatTime(customer.measurement_issue_reported_at)}
+                    </div>
+                    <div className="text-sm text-green-700">
+                      <strong>Resolved:</strong> {formatTime(customer.measurement_issue_resolved_at)}
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <div className="bg-white p-4 rounded-lg border border-green-200">
+                      <div className="text-sm font-medium text-gray-700 mb-2">Original Customer Report:</div>
+                      <div className="text-gray-900 leading-relaxed">
+                        "{customer.measurement_issue_description}"
+                      </div>
+                    </div>
+                    
+                    <div className="bg-white p-4 rounded-lg border border-green-200">
+                      <div className="text-sm font-medium text-gray-700 mb-2">Admin Response:</div>
+                      <div className="text-gray-900 leading-relaxed">
+                        {customer.measurement_issue_admin_response}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Resolve Modal */}
+        <ResolveModal 
+          isOpen={showResolveModal}
+          customer={customer}
+          onClose={() => {
+            setShowResolveModal(false)
+            setResolveResponse('')
+          }}
+          resolveResponse={resolveResponse}
+          setResolveResponse={setResolveResponse}
+          resolvingIssue={resolvingIssue}
+          onResolve={resolveIssue}
+        />
+      </div>
+    </div>
+  )
+}
